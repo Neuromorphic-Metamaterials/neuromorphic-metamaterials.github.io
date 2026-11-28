@@ -679,7 +679,11 @@
         born++;
         if (born % 10 === 0) { let c = 0; for (const q of pts) c += (forward(q.x0, q.x1) > .5) === (q.t === 1); acc = c / pts.length; }
       },
-      out(el) { if (!pts) return; el.textContent = `accuracy ${Math.round(acc * 100)}%, ${pts.length} points, ${it} updates`; },
+      out(el) {
+        if (!pts) return;
+        // fixed-width slots for the changing numbers, so nothing around them shifts as they count up
+        el.innerHTML = `accuracy <span class="num w4">${Math.round(acc * 100)}%</span>, <span class="num w3">${pts.length}</span> points, <span class="num w6">${it}</span> updates`;
+      },
       controls(el) {
         const modes = [['gold', 'yellow'], ['blue', 'blue']];
         el.innerHTML = '<span class="ctl-label">click adds</span>' +
