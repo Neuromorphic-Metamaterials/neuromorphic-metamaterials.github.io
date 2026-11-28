@@ -5,37 +5,47 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Anna Fischer | Neuromorphic Metamaterials</title>
 <meta name="description" content="Anna Fischer, Former member, Neuromorphic Metamaterials group, Imperial College London.">
-<meta name="theme-color" content="#0c1d31">
+<meta name="theme-color" content="#070707">
 <meta property="og:title" content="Anna Fischer | Neuromorphic Metamaterials">
 <meta property="og:description" content="Anna Fischer, Former member, Neuromorphic Metamaterials group, Imperial College London.">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="../fonts/FiraSans-Regular.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="../css/site.css?v=202611221741">
+<link rel="preload" href="../fonts/DMSans.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="../fonts/ArchivoBlack.woff" as="font" type="font/woff" crossorigin>
+<script>/* trial: heading settings, one picked per load. Force with ?head=<name>; hover the title to see which one it is */
+(function () { var H = ['tight', 'open', 'w30', 'w38', 'x24', 'x30', 'xx30'];
+var q = (location.search.match(/[?&]head=([a-z0-9]+)/) || [])[1];
+var h = H.indexOf(q) >= 0 ? q : H[Math.floor(Math.random() * H.length)];
+document.documentElement.dataset.head = h;
+document.addEventListener('DOMContentLoaded', function () { var t = document.querySelector('.field h1'); if (t) t.title = 'heading: ' + h; }); })();</script>
+<link rel="stylesheet" href="../css/site.css?v=202611282235">
 </head>
 <body>
 <header class="site-head">
-  <a class="mark" href="../index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="14" width="10" height="4" rx="2"/><rect x="20" y="14" width="10" height="4" rx="2"/><rect x="14" y="2" width="4" height="10" rx="2"/><rect x="14" y="20" width="4" height="10" rx="2"/><circle cx="16" cy="16" r="2.4"/></svg><span>Neuromorphic Metamaterials</span></a>
+  <a class="mark" href="../index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="14" width="10" height="4" rx="2"/><rect x="20" y="14" width="10" height="4" rx="2"/><rect x="14" y="2" width="4" height="10" rx="2"/><rect x="14" y="20" width="4" height="10" rx="2"/><circle cx="16" cy="16" r="2.4"/></svg><span class="mark-word">neuromorphic metamaterials</span></a>
   <nav aria-label="Main">
-    <a href="../research.html">Research</a>
-    <a href="../publications.html">Publications</a>
-    <a href="../people.html" aria-current="page">Team</a>
-    <a href="../join.html">Join us</a>
-    <a href="../music.html">Tunes</a>
+    <a href="../research.html">research</a>
+    <a href="../publications.html">publications</a>
+    <a href="../people.html" aria-current="page">team</a>
+    <a href="../funding.html">funding</a>
+    <a href="../join.html">join</a>
+    <a href="../music.html">tunes</a>
   </nav>
 </header>
 
-<!-- Live background: one of three simulations is picked at random on each page load (js/fields.js). -->
+<!-- Live background: one of three simulations, picked at random on each page load (js/fields.js). -->
 <section class="field band">
   <canvas id="field" aria-hidden="true"></canvas>
+  <div class="run" aria-hidden="true"><div class="run-track"><span>/ physical learning in nanoscale matter / neuromorphic metamaterials group / emergent nonlinear dynamics </span><span>/ physical learning in nanoscale matter / neuromorphic metamaterials group / emergent nonlinear dynamics </span><span>/ physical learning in nanoscale matter / neuromorphic metamaterials group / emergent nonlinear dynamics </span></div><div class="run-track"><span>/ physical learning in nanoscale matter / neuromorphic metamaterials group / emergent nonlinear dynamics </span><span>/ physical learning in nanoscale matter / neuromorphic metamaterials group / emergent nonlinear dynamics </span><span>/ physical learning in nanoscale matter / neuromorphic metamaterials group / emergent nonlinear dynamics </span></div></div>
   <div class="field-text">
     <div>
-      <h1>Anna Fischer</h1>
+      <h1>anna fischer</h1>
     </div>
-    <div class="field-note" aria-live="polite">
-      <p><strong id="field-name">Live simulation</strong>, running in your browser.</p>
-      <p id="field-caption"></p>
-      <button type="button" id="field-next">Show another system</button>
-    </div>
+  </div>
+  <div class="field-note" aria-live="polite">
+    <p class="field-pick" id="field-pick"></p>
+    <p class="field-caption" id="field-caption"></p>
+    <div class="field-ctl" id="field-ctl" hidden></div>
+    <div class="field-out" id="field-out" hidden></div>
   </div>
 </section>
 
@@ -60,11 +70,13 @@
 </main>
 
 <footer class="site-foot">
-  <p><strong>Neuromorphic Metamaterials</strong><br>Department of Physics<br>Imperial College London</p>
-  <p>Blackett Laboratory<br>South Kensington Campus<br>London SW7 2AZ</p>
-  <p><a href="mailto:your.email@imperial.ac.uk">your.email@imperial.ac.uk</a><br><a href="#">Google Scholar</a></p>
+  <p class="ends"><span>neuromorphic metamaterials</span><span class="line" aria-hidden="true"></span><span>emergent nonlinear dynamics</span></p>
+  <div class="foot-cols">
+    <p>Department of Physics<br>Blackett Laboratory<br>Imperial College London<br>South Kensington Campus<br>London SW7 2AZ</p>
+    <p><a href="mailto:your.email@imperial.ac.uk">your.email@imperial.ac.uk</a><br><a href="#">Google Scholar</a></p>
+  </div>
 </footer>
-<script src="../js/member.js?v=202611221741"></script>
-<script src="../js/fields.js?v=202611221741"></script>
+<script src="../js/member.js?v=202611282235"></script>
+<script src="../js/fields.js?v=202611282235"></script>
 </body>
 </html>

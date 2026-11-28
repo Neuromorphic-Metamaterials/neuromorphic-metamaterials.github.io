@@ -3,17 +3,17 @@
 Plain static site. No build step, no external dependencies (fonts are self-hosted).
 
 ```
-index.html  research.html  publications.html  people.html  join.html
+index.html  research.html  publications.html  people.html  funding.html  join.html  music.html
 css/site.css      palette, type, layout (variables at the top)
 js/fields.js      the three live background simulations
-fonts/            Fira Sans (SIL Open Font License, see fonts/OFL.txt)
+fonts/            DM Sans (SIL Open Font License, see fonts/OFL-*.txt)
 assets/           favicon, people photos (assets/people/)
 .nojekyll         tells GitHub Pages to serve files as-is
 ```
 
 ## Live backgrounds
 
-Every page header runs one of three simulations, chosen at random on each page load and never the same
+Every page header runs one of five live fields, chosen at random on each page load and never the same
 twice in a row:
 
 - `ice`: square artificial spin ice, Metropolis dynamics, emergent monopoles. Pointer writes domains.
@@ -22,7 +22,18 @@ twice in a row:
 - `kan`: physical Kolmogorov-Arnold network; each edge is a heterogeneous nonlinear device curve, retuned
   by random perturbations. Pointer drives the nodes.
 
-Force one with `?field=ice`, `?field=lasers` or `?field=kan` on any page URL. Parameters sit at the top of
+Each field draws into an offscreen buffer; the runner adds persistence, bloom, scanlines, grain and a
+vignette. The `look` object in each field sets its bloom and persistence.
+
+- `kantask`: a small Kolmogorov-Arnold network [2, 5, 1] learning a 2D classification live in the browser.
+  Clicking adds a yellow or blue point; retrain and new points are under the caption.
+- `digits`: the network laser in drawing mode. Strokes become the pump pattern; a small perceptron
+  (64-96-10, trained offline on the scikit-learn 8x8 handwritten digits, stroke-rendered font digits and
+  synthetic mouse-drawn digits,
+  weights inline in `js/fields.js`) reads them. Not picked at random on touch screens, since drawing
+  would fight page scrolling; it can still be chosen from the list.
+
+Force one with `?field=ice`, `lasers`, `kan`, `kantask` or `digits` on any page URL. Parameters sit at the top of
 each `make...()` function in `js/fields.js`. Users with reduced motion enabled get a still frame.
 
 ## Publish on GitHub Pages (free)

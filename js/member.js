@@ -82,9 +82,9 @@
     const L = [];
     if (p.doi) L.push(`<a href="https://doi.org/${esc(p.doi)}">Journal</a>`);
     if (p.arxiv) L.push(`<a href="https://arxiv.org/abs/${esc(p.arxiv)}">arXiv</a>`);
-    return `<li><a class="title" href="${esc(href)}">${esc(p.title)}</a>
+    return `<li>${p.cat ? `<span class="cat">nm.${String(p.cat).padStart(3, '0')}</span>` : ''}<a class="title" href="${esc(href)}">${esc(p.title)}</a>
       <p class="authors">${esc(p.authors)}</p>
-      <p class="meta"><span class="journal">${esc(venue)}</span>${p.vol ? ' ' + esc(p.vol) : ''} (${p.year})</p>
+      <p class="meta"><span class="journal">${esc(venue)}</span>${p.vol ? (p.vol[0] === ',' ? '' : ' ') + esc(p.vol) : ''} (${p.year})</p>
       <p class="rel-links">${L.join('&ensp; ')}</p></li>`;
   }
 

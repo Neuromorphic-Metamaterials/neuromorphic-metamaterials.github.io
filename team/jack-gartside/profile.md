@@ -1,6 +1,6 @@
 ---
 name: Jack C. Gartside
-role: Group leader
+role: Group lead
 topics: Neuromorphic computing, nanomagnetism, nanophotonics
 photo: photo.jpg
 paper_name: J. C. Gartside
@@ -34,6 +34,6 @@ To upload images or files: open this folder on GitHub, Add file, Upload files.
 This note is invisible on the site. Delete it whenever you like.
 -->
 
-Assistant Professor in the Department of Physics at Imperial College London and Royal Academy of Engineering Research Fellow. Visiting Professor at Tohoku University. Co-founder of Rayd Technologies.
+Assistant Professor in the Department of Physics at Imperial College London and Royal Academy of Engineering Research Fellow. Visiting Professor at Tohoku University.
 
 Also makes music as SDOU and Son of Kent: see [Tunes](../music.html).
