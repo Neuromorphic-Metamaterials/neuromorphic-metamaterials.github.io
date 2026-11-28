@@ -580,7 +580,7 @@
     const nrm = () => Math.sqrt(-2 * Math.log(Math.random() + 1e-9)) * Math.cos(6.283 * Math.random());
     // parameter layout: L1 edge (i, j): [w, c0..c7]; L2 edge j: [w, c0..c7]; then output bias
     const E1 = NI * NH, E2 = NH, NP = (E1 + E2) * (K + 1) + 1;
-    let th, m1, m2, it, pts, acc, cellPx, cw, chh, hm, hmCtx, hmImg, lut2, R, born, mode = 'gold';
+    let th, m1, m2, it, pts, acc, cellPx, cw, chh, hm, hmCtx, hmImg, lut2, R, born, mode = 'gold', swarm = false;
     function initNet() {
       th = new Float32Array(NP).map(() => nrm() * .15);
       for (let e = 0; e < E1 + E2; e++) th[e * (K + 1)] = nrm() * .5;
@@ -653,7 +653,7 @@
 
     return {
       name: 'kan classifier', look: { bloom: .55, persist: 0 },
-      caption: 'A Kolmogorov-Arnold network learning live in your browser. Each connection is a learnable nonlinear function; the small curves show them as they train. Click anywhere to add points, and watch it relearn.',
+      caption: 'A Kolmogorov-Arnold network learning live in your browser. Each connection is a learnable nonlinear function; the small curves show them as they train. Click anywhere to add points, and watch it relearn. Swarm sets the points drifting.',
       build() {
         initNet();
         if (!pts) pts = seed();
@@ -674,6 +674,18 @@
       },
       pointer() {},
       step() {
+        if (swarm) {
+          // slow drift: each point's velocity is a smoothed random walk; points turn back at the edges
+          const asp = W / H;
+          for (const q of pts) {
+            q.vx = (q.vx || 0) * .985 + nrm() * .00009; q.vy = (q.vy || 0) * .985 + nrm() * .00009 * asp;
+            const sp = Math.hypot(q.vx, q.vy), max = .0028;
+            if (sp > max) { q.vx *= max / sp; q.vy *= max / sp; }
+            q.x0 += q.vx; q.x1 += q.vy;
+            if (q.x0 < -.96 || q.x0 > .96) { q.vx = -q.vx; q.x0 = clamp(q.x0, -.96, .96); }
+            if (q.x1 < -.88 || q.x1 > .9) { q.vy = -q.vy; q.x1 = clamp(q.x1, -.88, .9); }
+          }
+        }
         for (let s = 0; s < STEPS; s++) train();
         for (const q of pts) q.age++;
         born++;
@@ -682,18 +694,20 @@
       out(el) {
         if (!pts) return;
         // fixed-width slots for the changing numbers, so nothing around them shifts as they count up
-        el.innerHTML = `accuracy <span class="num w4">${Math.round(acc * 100)}%</span>, <span class="num w3">${pts.length}</span> points, <span class="num w6">${it}</span> updates`;
+        el.innerHTML = `accuracy <span class="num w4">${Math.round(acc * 100)}%</span>points <span class="num w3">${pts.length}</span>updates <span class="num">${it}</span>`;
       },
       controls(el) {
         const modes = [['gold', 'yellow'], ['blue', 'blue']];
         el.innerHTML = '<span class="ctl-label">click adds</span>' +
           modes.map(([k, l]) => `<button type="button" data-mode="${k}" class="ctl-${k}" aria-pressed="${k === mode}">${l}</button>`).join('') +
-          '<span class="ctl-gap"></span><button type="button" data-act="retrain">retrain</button><button type="button" data-act="new">new points</button>';
+          '<span class="ctl-gap"></span><button type="button" data-act="retrain">retrain</button><button type="button" data-act="new">new points</button>' +
+          `<span class="ctl-gap"></span><button type="button" data-act="swarm" aria-pressed="${swarm}">swarm</button>`;
         el.onclick = e => {
           const b = e.target.closest('button'); if (!b) return;
           if (b.dataset.mode) { mode = b.dataset.mode; el.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', x === b)); }
           if (b.dataset.act === 'retrain') { initNet(); acc = 0; }
           if (b.dataset.act === 'new') { pts = seed(); initNet(); acc = 0; }
+          if (b.dataset.act === 'swarm') { swarm = !swarm; b.setAttribute('aria-pressed', swarm); }
         };
       },
       draw() {
