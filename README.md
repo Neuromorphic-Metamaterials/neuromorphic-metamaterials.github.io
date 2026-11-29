@@ -3,7 +3,7 @@
 Plain static site. No build step, no external dependencies (fonts are self-hosted).
 
 ```
-index.html  research.html  publications.html  people.html  funding.html  join.html  music.html
+index.html  research.html  publications.html  people.html  network.html  funding.html  join.html  music.html
 css/site.css      palette, type, layout (variables at the top)
 js/fields.js      the three live background simulations
 fonts/            DM Sans (SIL Open Font License, see fonts/OFL-*.txt)
@@ -33,7 +33,12 @@ vignette. The `look` object in each field sets its bloom and persistence.
   weights inline in `js/fields.js`) reads them. Not picked at random on touch screens, since drawing
   would fight page scrolling; it can still be chosen from the list.
 
-Force one with `?field=ice`, `lasers`, `kan`, `kantask` or `digits` on any page URL. Parameters sit at the top of
+- `fluid`: incompressible Navier-Stokes stirred by the pointer, stepped either by a real solver or by a
+  learned KAN stencil (neural-cellular-automaton style) trained on that solver. Training code in `tools/`.
+
+The first page of a visit shows only `ice`, `lasers` or `kan`; the others join once you move around the site.
+
+Force one with `?field=ice`, `lasers`, `kan`, `kantask`, `digits` or `fluid` on any page URL. Parameters sit at the top of
 each `make...()` function in `js/fields.js`. Users with reduced motion enabled get a still frame.
 
 ## Publish on GitHub Pages (free)
@@ -77,3 +82,9 @@ You only ever edit that file and upload things to your own folder.
 
 New member: copy an existing `team/<name>.html` and `team/<name>/` folder, rename both to the new slug,
 change `data-slug="..."` inside the .html file, edit the new profile.md, and add a card to `people.html`.
+
+
+## Network page (network.html)
+Collaborators are listed in `build/network.py` (name, affiliation, link, region). To add a photo, put an
+image at `assets/network/<slug>.jpg` (for example `assets/network/tom-hayward.jpg`); the initials tile is
+replaced automatically. Without the generator, edit the cards in network.html directly.

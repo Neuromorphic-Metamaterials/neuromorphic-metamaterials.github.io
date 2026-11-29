@@ -73,6 +73,11 @@ h3 { font-size: 19px; line-height: 1.2; letter-spacing: .06em; margin-bottom: 8p
     linear-gradient(90deg, rgba(7,7,7,.55) 0%, rgba(7,7,7,0) 50%);
 }
 
+/* touch screens, drawing fields: a strip along the bottom of the banner for scrolling, not drawing */
+.field-scroll { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; touch-action: pan-y;
+  border-top: 1px dashed rgba(232, 228, 216, .28); background: linear-gradient(0deg, rgba(7,7,7,.55), rgba(7,7,7,.2)); }
+.field-scroll[hidden] { display: none; }
+.field-scroll span { position: absolute; right: var(--gutter); top: 6px; font-size: 11px; letter-spacing: .3em; color: var(--grey); }
 /* the line of text that runs along the top of each banner */
 .run { position: absolute; top: 0; left: 0; z-index: 2; display: flex; width: max-content; padding: 14px 0;
   font-family: var(--spaced); font-weight: 500; font-size: 13px; letter-spacing: .55em; text-transform: lowercase; white-space: nowrap;
@@ -86,7 +91,7 @@ h3 { font-size: 19px; line-height: 1.2; letter-spacing: .06em; margin-bottom: 8p
 .field h1 .l2 { display: block; }
 /* Banner titles: two settings on trial, one picked at random per page load (see the script in <head>). */
 [data-head] .field h1 { font-family: "Archivo Black", "Arial Black", sans-serif; font-weight: 400; }
-[data-head="tight"] .field h1 { font-size: clamp(36px, 6.4vw, 120px); line-height: .72; letter-spacing: -.065em; }
+[data-head="tight"] .field h1 { font-size: clamp(40px, 7.36vw, 138px); line-height: .72; letter-spacing: -.065em; }
 [data-head="tight"] .field h1 .l2 { padding-left: 2.6em; }
 [data-head="tight"] .field.band h1 { font-size: clamp(40px, 7vw, 120px); }
 /* wide settings: letter spacing (--ls), sideways stretch of the letters (--sx), and a size factor (--k) so each still fits */
@@ -102,6 +107,8 @@ h3 { font-size: 19px; line-height: 1.2; letter-spacing: .06em; margin-bottom: 8p
 }
 [data-head]:not([data-head="tight"]) .field.band h1 { font-size: clamp(24px, calc(5.4vw * var(--k)), calc(90px * var(--k))); }
 @media (max-width: 640px) { [data-head="tight"] .field h1 .l2 { padding-left: 1.4em; } }
+/* page headings (every page but the home page): fixed at normal width, +0.30em spacing, 76px at 1440 wide */
+html[data-head]:not([data-none]) .field.band h1 { font-size: clamp(26px, 5.28vw, 90px); line-height: .86; letter-spacing: .30em; transform: none; }
 .field .lede { font-size: clamp(17px, 1.4vw, 20px); line-height: 1.5; max-width: 30em; margin: 30px 0 0; }
 
 /* one row along the bottom of the banner, just above the rule: systems, caption, controls, readout */
@@ -170,10 +177,11 @@ main > .block:last-child { padding-bottom: clamp(56px, 8vw, 104px); }
 .pubs li > * { grid-column: 2; }
 .pubs .cat { grid-column: 1; grid-row: 1 / span 4; font-size: 13px; font-weight: 600; letter-spacing: .06em; color: var(--gold); padding-top: 4px; }
 .pubs .title { font-size: 18.5px; line-height: 1.35; font-weight: 600; text-decoration: none; display: block; margin-bottom: 4px; }
-.pubs .title:hover { text-decoration: underline; }
+.pubs .title:hover { text-decoration: none; color: var(--gold); }
+.pubs li:has(.title:hover) .journal { color: var(--gold); }
 .pubs .authors { color: var(--grey); font-size: 14.5px; line-height: 1.5; margin: 0 0 2px; }
 .pubs .meta { color: var(--grey); font-size: 14.5px; margin: 0; }
-.pubs .journal { color: var(--cream); font-style: italic; }
+.pubs .journal { color: var(--cream); font-style: italic; transition: color .15s; }
 .pubs .tracks { color: var(--grey-2); font-size: 14px; margin: 6px 0 0; }
 .rel-links { font-size: 14px; margin: 6px 0 0; text-transform: lowercase; }
 .rel-links a { color: var(--grey); white-space: nowrap; }
@@ -202,6 +210,15 @@ main > .block:last-child { padding-bottom: clamp(56px, 8vw, 104px); }
 .member-card:hover .name { color: var(--gold); }
 .member-card .topic { display: block; color: var(--grey); font-size: 14px; line-height: 1.4; margin-top: 3px; text-transform: lowercase; }
 a.plain { text-decoration: none; }
+/* network: photo slot with initials until a photo is added */
+.net-card .ph { position: relative; display: block; aspect-ratio: 1; margin-bottom: 10px; background: var(--panel);
+  background-image: repeating-linear-gradient(0deg, rgba(232,228,216,.04) 0 1px, transparent 1px 6px); }
+.net-card .ph img { position: absolute; inset: 0; margin: 0; height: 100%; opacity: 0; }
+.net-card .ph img.ok { opacity: 1; }
+.net-card .mono { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--display); font-size: clamp(30px, 4vw, 52px);
+  letter-spacing: .12em; color: var(--grey-2); transition: color .45s; }
+a.net-card:hover .mono { color: var(--gold); }
+span.net-card { cursor: default; }
 .roster { list-style: none; padding: 0; margin: 0; }
 
 .member-head { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 30px 56px; align-items: start; max-width: 1100px; }
@@ -281,6 +298,8 @@ a.plain { text-decoration: none; }
 @media (max-width: 960px) {
   .field-note { gap: 8px 24px; }
   .field-pick { flex-wrap: wrap; white-space: normal; }
+  .field-ctl { flex-wrap: wrap; white-space: normal; }
+  .field-ctl .ctl-gap { width: 4px; }
   .themes, .theme-section, .intro-split, .member-head, .pi { grid-template-columns: 1fr; }
   .themes > div, .themes > div:nth-child(even) { padding-left: 0; border-right: 0; }
   .artist-photo { justify-self: start; max-width: 300px; }
@@ -305,3 +324,18 @@ a.plain { text-decoration: none; }
   .disc-tile:hover, .disc-tile:focus-visible { animation: none; }
   .mark svg { transition: none; }
 }
+
+/* fluid: the network inset, bottom right of the banner */
+.field-inset { position: absolute; right: var(--gutter); z-index: 3; pointer-events: none; padding: 8px 10px 6px;
+  background: rgba(7,7,7,.55); border: 1px solid rgba(232,228,216,.12); backdrop-filter: blur(2px); }
+.field-inset[hidden] { display: none; }
+.field .field-inset canvas { position: static; inset: auto; display: block; }
+.field-inset .inset-label { margin: 0 0 4px; font-size: 10px; letter-spacing: .28em; color: var(--grey); text-transform: lowercase; }
+.field-inset .inset-label span { color: var(--gold); letter-spacing: .12em; margin-left: .6em; }
+/* the inset sits in the bottom-right corner; the caption row keeps clear of it */
+@media (min-width: 700px) { .field.has-inset .field-note { padding-right: calc(var(--gutter) + 272px); } }
+@media (max-width: 699px) { .field-inset { display: none; } }
+
+/* weathered print on the banner heading: one combined filter, defined inline in each page (?fx=none turns it off) */
+.fx-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+[data-fx="print"] .field h1 { filter: url(#fx-print); text-shadow: none; }

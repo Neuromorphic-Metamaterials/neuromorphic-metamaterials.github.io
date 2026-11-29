@@ -13,11 +13,13 @@
 <link rel="preload" href="fonts/ArchivoBlack.woff" as="font" type="font/woff" crossorigin>
 <script>/* trial: heading settings, one picked per load. Force with ?head=<name>; hover the title to see which one it is */
 (function () { var H = ['tight', 'open', 'w30', 'w38', 'x24', 'x30', 'xx30'];
-var q = (location.search.match(/[?&]head=([a-z0-9]+)/) || [])[1];
-var h = H.indexOf(q) >= 0 ? q : H[Math.floor(Math.random() * H.length)];
+var arg = function (k) { return (location.search.match(new RegExp('[?&]' + k + '=([a-z0-9]+)')) || [])[1]; };
+var q = arg('head');
+var h = H.indexOf(q) >= 0 ? q : 'tight';   // title page: always the staggered tight setting
 document.documentElement.dataset.head = h;
-document.addEventListener('DOMContentLoaded', function () { var t = document.querySelector('.field h1'); if (t) t.title = 'heading: ' + h; }); })();</script>
-<link rel="stylesheet" href="css/site.css?v=202611282303">
+document.documentElement.dataset.fx = arg('fx') === 'none' ? 'none' : 'print';
+document.addEventListener('DOMContentLoaded', function () { var t = document.querySelector('.field.full h1'); if (t) t.title = 'heading: ' + h; }); })();</script>
+<link rel="stylesheet" href="css/site.css?v=202611291607">
 </head>
 <body>
 <header class="site-head">
@@ -26,16 +28,48 @@ document.addEventListener('DOMContentLoaded', function () { var t = document.que
     <a href="research.html">research</a>
     <a href="publications.html">publications</a>
     <a href="people.html" aria-current="page">team</a>
+    <a href="network.html">network</a>
     <a href="funding.html">funding</a>
-    <a href="join.html">join</a>
     <a href="music.html">tunes</a>
+    <a href="join.html">join</a>
   </nav>
 </header>
 
 <!-- Live background: one of three simulations, picked at random on each page load (js/fields.js). -->
 <section class="field band">
   <canvas id="field" aria-hidden="true"></canvas>
+  <div class="field-scroll" id="field-scroll" hidden><span>scroll here</span></div>
   <div class="run" aria-hidden="true"><div class="run-track"><span>/ physical learning in nanoscale matter / neuromorphic metamaterials group / emergent nonlinear dynamics </span><span>/ physical learning in nanoscale matter / neuromorphic metamaterials group / emergent nonlinear dynamics </span><span>/ physical learning in nanoscale matter / neuromorphic metamaterials group / emergent nonlinear dynamics </span></div><div class="run-track"><span>/ physical learning in nanoscale matter / neuromorphic metamaterials group / emergent nonlinear dynamics </span><span>/ physical learning in nanoscale matter / neuromorphic metamaterials group / emergent nonlinear dynamics </span><span>/ physical learning in nanoscale matter / neuromorphic metamaterials group / emergent nonlinear dynamics </span></div></div>
+  <svg class="fx-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <!-- weathered print on the banner heading (o4): ink bleed, xerox grit and dots, colour misregistration on hover.
+         js/heading.js animates it: nothing slides; the noise fields cross-fade and re-roll while invisible. -->
+    <filter id="fx-print" x="-6%" y="-35%" width="112%" height="170%" color-interpolation-filters="sRGB">
+      <feTurbulence id="fx-ba" type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="5" result="na"/>
+      <feTurbulence id="fx-bb" type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="17" result="nb"/>
+      <feComposite id="fx-bm" in="na" in2="nb" operator="arithmetic" k2=".5" k3=".5" result="n1"/>
+      <feDisplacementMap id="fx-d1" in="SourceAlpha" in2="n1" scale="5.6" xChannelSelector="R" yChannelSelector="G" result="w"/>
+      <feGaussianBlur id="fx-b1" in="w" stdDeviation="1.85" result="b"/>
+      <feComponentTransfer in="b" result="ink0"><feFuncA type="table" tableValues="0 0 .2 1 1"/></feComponentTransfer>
+      <feTurbulence id="fx-ga" type="fractalNoise" baseFrequency=".75" numOctaves="1" seed="4" result="ga"/>
+      <feTurbulence id="fx-gb" type="fractalNoise" baseFrequency=".75" numOctaves="1" seed="23" result="gb"/>
+      <feComposite id="fx-gm" in="ga" in2="gb" operator="arithmetic" k2=".5" k3=".5" result="n2"/>
+      <feDisplacementMap id="fx-d2" in="ink0" in2="n2" scale="1" xChannelSelector="R" yChannelSelector="G" result="ink1"/>
+      <feTurbulence id="fx-s0" type="fractalNoise" baseFrequency=".6 .28" numOctaves="1" seed="31" result="s0"/>
+      <feColorMatrix id="fx-m0" in="s0" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0 1" result="k0"/>
+      <feComposite in="ink1" in2="k0" operator="in" result="p0"/>
+      <feTurbulence id="fx-s1" type="fractalNoise" baseFrequency=".6 .28" numOctaves="1" seed="47" result="s1"/>
+      <feColorMatrix id="fx-m1" in="s1" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0 1" result="k1"/>
+      <feComposite in="p0" in2="k1" operator="in" result="p1"/>
+      <feTurbulence id="fx-s2" type="fractalNoise" baseFrequency=".6 .28" numOctaves="1" seed="59" result="s2"/>
+      <feColorMatrix id="fx-m2" in="s2" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0 1" result="k2"/>
+      <feComposite in="p1" in2="k2" operator="in" result="ink"/>
+      <feFlood id="fx-fg" flood-color="#d7aa52" flood-opacity="0"/><feComposite in2="ink" operator="in"/><feOffset id="fx-og" result="g"/>
+      <feFlood id="fx-fb" flood-color="#8fb6e6" flood-opacity="0"/><feComposite in2="ink" operator="in"/><feOffset id="fx-ob" result="bl"/>
+      <feBlend in="g" in2="bl" mode="screen" result="plates"/>
+      <feFlood flood-color="#e8e4d8"/><feComposite in2="ink" operator="in" result="main"/>
+      <feMerge><feMergeNode in="plates"/><feMergeNode in="main"/></feMerge>
+    </filter>
+  </svg>
   <div class="field-text">
     <div>
       <h1>team</h1>
@@ -102,6 +136,7 @@ document.addEventListener('DOMContentLoaded', function () { var t = document.que
     <p><a href="mailto:your.email@imperial.ac.uk">your.email@imperial.ac.uk</a><br><a href="#">Google Scholar</a></p>
   </div>
 </footer>
-<script src="js/fields.js?v=202611282303"></script>
+<script src="js/fields.js?v=202611291607"></script>
+<script src="js/heading.js?v=202611291607"></script>
 </body>
 </html>

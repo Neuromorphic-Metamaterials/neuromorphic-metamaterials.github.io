@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network | Neuromorphic Metamaterials</title>
+<meta name="description" content="Groups and people the Neuromorphic Metamaterials group works with.">
+<meta name="theme-color" content="#070707">
+<meta property="og:title" content="Network | Neuromorphic Metamaterials">
+<meta property="og:description" content="Groups and people the Neuromorphic Metamaterials group works with.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/DMSans.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/ArchivoBlack.woff" as="font" type="font/woff" crossorigin>
+<script>/* trial: heading settings, one picked per load. Force with ?head=<name>; hover the title to see which one it is */
+(function () { var H = ['tight', 'open', 'w30', 'w38', 'x24', 'x30', 'xx30'];
+var arg = function (k) { return (location.search.match(new RegExp('[?&]' + k + '=([a-z0-9]+)')) || [])[1]; };
+var q = arg('head');
+var h = H.indexOf(q) >= 0 ? q : 'tight';   // title page: always the staggered tight setting
+document.documentElement.dataset.head = h;
+document.documentElement.dataset.fx = arg('fx') === 'none' ? 'none' : 'print';
+document.addEventListener('DOMContentLoaded', function () { var t = document.querySelector('.field.full h1'); if (t) t.title = 'heading: ' + h; }); })();</script>
+<link rel="stylesheet" href="css/site.css?v=202611291607">
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="14" width="10" height="4" rx="2"/><rect x="20" y="14" width="10" height="4" rx="2"/><rect x="14" y="2" width="4" height="10" rx="2"/><rect x="14" y="20" width="4" height="10" rx="2"/><circle cx="16" cy="16" r="2.4"/></svg><span class="mark-word">neuromorphic metamaterials</span></a>
+  <nav aria-label="Main">
+    <a href="research.html">research</a>
+    <a href="publications.html">publications</a>
+    <a href="people.html">team</a>
+    <a href="network.html" aria-current="page">network</a>
+    <a href="funding.html">funding</a>
+    <a href="music.html">tunes</a>
+    <a href="join.html">join</a>
+  </nav>
+</header>
+
+<!-- Live background: one of three simulations, picked at random on each page load (js/fields.js). -->
+<section class="field band">
+  <canvas id="field" aria-hidden="true"></canvas>
+  <div class="field-scroll" id="field-scroll" hidden><span>scroll here</span></div>
+  <div class="run" aria-hidden="true"><div class="run-track"><span>/ physical learning in nanoscale matter / neuromorphic metamaterials group / emergent nonlinear dynamics </span><span>/ physical learning in nanoscale matter / neuromorphic metamaterials group / emergent nonlinear dynamics </span><span>/ physical learning in nanoscale matter / neuromorphic metamaterials group / emergent nonlinear dynamics </span></div><div class="run-track"><span>/ physical learning in nanoscale matter / neuromorphic metamaterials group / emergent nonlinear dynamics </span><span>/ physical learning in nanoscale matter / neuromorphic metamaterials group / emergent nonlinear dynamics </span><span>/ physical learning in nanoscale matter / neuromorphic metamaterials group / emergent nonlinear dynamics </span></div></div>
+  <svg class="fx-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <!-- weathered print on the banner heading (o4): ink bleed, xerox grit and dots, colour misregistration on hover.
+         js/heading.js animates it: nothing slides; the noise fields cross-fade and re-roll while invisible. -->
+    <filter id="fx-print" x="-6%" y="-35%" width="112%" height="170%" color-interpolation-filters="sRGB">
+      <feTurbulence id="fx-ba" type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="5" result="na"/>
+      <feTurbulence id="fx-bb" type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="17" result="nb"/>
+      <feComposite id="fx-bm" in="na" in2="nb" operator="arithmetic" k2=".5" k3=".5" result="n1"/>
+      <feDisplacementMap id="fx-d1" in="SourceAlpha" in2="n1" scale="5.6" xChannelSelector="R" yChannelSelector="G" result="w"/>
+      <feGaussianBlur id="fx-b1" in="w" stdDeviation="1.85" result="b"/>
+      <feComponentTransfer in="b" result="ink0"><feFuncA type="table" tableValues="0 0 .2 1 1"/></feComponentTransfer>
+      <feTurbulence id="fx-ga" type="fractalNoise" baseFrequency=".75" numOctaves="1" seed="4" result="ga"/>
+      <feTurbulence id="fx-gb" type="fractalNoise" baseFrequency=".75" numOctaves="1" seed="23" result="gb"/>
+      <feComposite id="fx-gm" in="ga" in2="gb" operator="arithmetic" k2=".5" k3=".5" result="n2"/>
+      <feDisplacementMap id="fx-d2" in="ink0" in2="n2" scale="1" xChannelSelector="R" yChannelSelector="G" result="ink1"/>
+      <feTurbulence id="fx-s0" type="fractalNoise" baseFrequency=".6 .28" numOctaves="1" seed="31" result="s0"/>
+      <feColorMatrix id="fx-m0" in="s0" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0 1" result="k0"/>
+      <feComposite in="ink1" in2="k0" operator="in" result="p0"/>
+      <feTurbulence id="fx-s1" type="fractalNoise" baseFrequency=".6 .28" numOctaves="1" seed="47" result="s1"/>
+      <feColorMatrix id="fx-m1" in="s1" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0 1" result="k1"/>
+      <feComposite in="p0" in2="k1" operator="in" result="p1"/>
+      <feTurbulence id="fx-s2" type="fractalNoise" baseFrequency=".6 .28" numOctaves="1" seed="59" result="s2"/>
+      <feColorMatrix id="fx-m2" in="s2" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0 1" result="k2"/>
+      <feComposite in="p1" in2="k2" operator="in" result="ink"/>
+      <feFlood id="fx-fg" flood-color="#d7aa52" flood-opacity="0"/><feComposite in2="ink" operator="in"/><feOffset id="fx-og" result="g"/>
+      <feFlood id="fx-fb" flood-color="#8fb6e6" flood-opacity="0"/><feComposite in2="ink" operator="in"/><feOffset id="fx-ob" result="bl"/>
+      <feBlend in="g" in2="bl" mode="screen" result="plates"/>
+      <feFlood flood-color="#e8e4d8"/><feComposite in2="ink" operator="in" result="main"/>
+      <feMerge><feMergeNode in="plates"/><feMergeNode in="main"/></feMerge>
+    </filter>
+  </svg>
+  <div class="field-text">
+    <div>
+      <h1>network</h1>
+    </div>
+  </div>
+  <div class="field-note" aria-live="polite">
+    <p class="field-pick" id="field-pick"></p>
+    <p class="field-caption" id="field-caption"></p>
+    <div class="field-ctl" id="field-ctl" hidden></div>
+    <div class="field-out" id="field-out" hidden></div>
+  </div>
+</section>
+
+<main>
+  <section class="block">
+    <p class="statement">The people and groups we work with.</p>
+  </section>
+
+  <section class="block">
+    <h2 class="section-title">Imperial</h2>
+    <ul class="team-grid">
+      <li><a class="member-card net-card" href="https://sapienzalab.org/" target="_blank" rel="noopener"><span class="ph"><span class="mono" aria-hidden="true">rs</span><img src="assets/network/riccardo-sapienza.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Riccardo Sapienza</span><span class="topic">Imperial College London</span></a></li>
+      <li><a class="member-card net-card" href="https://neural-reckoning.org/" target="_blank" rel="noopener"><span class="ph"><span class="mono" aria-hidden="true">dg</span><img src="assets/network/dan-goodman.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Dan Goodman</span><span class="topic">Imperial College London, Neural Reckoning</span></a></li>
+      <li><a class="member-card net-card" href="https://profiles.imperial.ac.uk/w.branford" target="_blank" rel="noopener"><span class="ph"><span class="mono" aria-hidden="true">wb</span><img src="assets/network/will-branford.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Will Branford</span><span class="topic">Imperial College London</span></a></li>
+      <li><a class="member-card net-card" href="https://profiles.imperial.ac.uk/r.oulton" target="_blank" rel="noopener"><span class="ph"><span class="mono" aria-hidden="true">ro</span><img src="assets/network/rupert-oulton.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Rupert Oulton</span><span class="topic">Imperial College London</span></a></li>
+      <li><a class="member-card net-card" href="https://profiles.imperial.ac.uk/m.barahona" target="_blank" rel="noopener"><span class="ph"><span class="mono" aria-hidden="true">mb</span><img src="assets/network/mauricio-barahona.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Mauricio Barahona</span><span class="topic">Imperial College London</span></a></li>
+    </ul>
+  </section>
+  <section class="block">
+    <h2 class="section-title">UK</h2>
+    <ul class="team-grid">
+      <li><a class="member-card net-card" href="https://www.sheffield.ac.uk/cmbe/people/academic-staff/tom-hayward" target="_blank" rel="noopener"><span class="ph"><span class="mono" aria-hidden="true">th</span><img src="assets/network/tom-hayward.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Tom Hayward</span><span class="topic">University of Sheffield</span></a></li>
+      <li><a class="member-card net-card" href="https://staffwww.dcs.shef.ac.uk/people/E.Vasilaki/" target="_blank" rel="noopener"><span class="ph"><span class="mono" aria-hidden="true">ev</span><img src="assets/network/eleni-vasilaki.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Eleni Vasilaki</span><span class="topic">University of Sheffield</span></a></li>
+      <li><a class="member-card net-card" href="https://www.sheffield.ac.uk/dcs/people/academic/luca-manneschi" target="_blank" rel="noopener"><span class="ph"><span class="mono" aria-hidden="true">lm</span><img src="assets/network/luca-manneschi.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Luca Manneschi</span><span class="topic">University of Sheffield</span></a></li>
+      <li><a class="member-card net-card" href="https://www.ucl.ac.uk/spintronics/" target="_blank" rel="noopener"><span class="ph"><span class="mono" aria-hidden="true">hk</span><img src="assets/network/hidekazu-kurebayashi.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Hidekazu Kurebayashi</span><span class="topic">UCL</span></a></li>
+    </ul>
+  </section>
+  <section class="block">
+    <h2 class="section-title">Europe</h2>
+    <ul class="team-grid">
+      <li><a class="member-card net-card" href="https://www.psi.ch/en/lnq" target="_blank" rel="noopener"><span class="ph"><span class="mono" aria-hidden="true">km</span><img src="assets/network/kirsten-moselund.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Kirsten Moselund</span><span class="topic">Paul Scherrer Institute and EPFL</span></a></li>
+      <li><a class="member-card net-card" href="https://sites.udel.edu/mbj/" target="_blank" rel="noopener"><span class="ph"><span class="mono" aria-hidden="true">bj</span><img src="assets/network/benjamin-jungfleisch.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Benjamin Jungfleisch</span><span class="topic">TU Graz</span></a></li>
+      <li><a class="member-card net-card" href="https://www.chimica.unito.it/do/docenti.pl/Alias?marco.fanciulli#tab-profilo" target="_blank" rel="noopener"><span class="ph"><span class="mono" aria-hidden="true">mf</span><img src="assets/network/marco-fanciulli.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Marco Fanciulli</span><span class="topic">University of Torino</span></a></li>
+      <li><a class="member-card net-card" href="https://www.imm.cnr.it/users/perego-michele" target="_blank" rel="noopener"><span class="ph"><span class="mono" aria-hidden="true">mp</span><img src="assets/network/michele-perego.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Michele Perego</span><span class="topic">CNR-IMM Agrate</span></a></li>
+      <li><span class="member-card net-card"><span class="ph"><span class="mono" aria-hidden="true">pp</span><img src="assets/network/paolo-pintus.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Paolo Pintus</span><span class="topic">University of Cagliari</span></span></li>
+    </ul>
+  </section>
+  <section class="block">
+    <h2 class="section-title">Japan</h2>
+    <ul class="team-grid">
+      <li><a class="member-card net-card" href="https://researchmap.jp/tomosato_hioki" target="_blank" rel="noopener"><span class="ph"><span class="mono" aria-hidden="true">th</span><img src="assets/network/tomosato-hioki.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Tomosato Hioki</span><span class="topic">University of Tokyo</span></a></li>
+      <li><a class="member-card net-card" href="https://magmatelab.imr.tohoku.ac.jp/" target="_blank" rel="noopener"><span class="ph"><span class="mono" aria-hidden="true">ts</span><img src="assets/network/takeshi-seki.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Takeshi Seki</span><span class="topic">Tohoku University</span></a></li>
+      <li><a class="member-card net-card" href="https://jp.linkedin.com/in/troydion" target="_blank" rel="noopener"><span class="ph"><span class="mono" aria-hidden="true">td</span><img src="assets/network/troy-dion.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Troy Dion</span><span class="topic">Kyushu University</span></a></li>
+    </ul>
+  </section>
+  <section class="block">
+    <h2 class="section-title">USA</h2>
+    <ul class="team-grid">
+      <li><a class="member-card net-card" href="https://pitt-photonics.github.io/" target="_blank" rel="noopener"><span class="ph"><span class="mono" aria-hidden="true">ny</span><img src="assets/network/nathan-youngblood.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Nathan Youngblood</span><span class="topic">University of Pittsburgh</span></a></li>
+      <li><a class="member-card net-card" href="https://sites.google.com/site/francescocaravelli" target="_blank" rel="noopener"><span class="ph"><span class="mono" aria-hidden="true">fc</span><img src="assets/network/francesco-caravelli.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Francesco Caravelli</span><span class="topic">Los Alamos National Laboratory</span></a></li>
+    </ul>
+  </section>
+  <section class="block">
+    <h2 class="section-title">Industry</h2>
+    <ul class="team-grid">
+      <li><a class="member-card net-card" href="https://www.rayd.tech/" target="_blank" rel="noopener"><span class="ph"><span class="mono" aria-hidden="true">rt</span><img src="assets/network/rayd-technologies.jpg" alt="" onload="this.classList.add('ok')" onerror="this.remove()"></span><span class="name">Rayd Technologies</span><span class="topic">Neuromorphic photonics spin-out</span></a></li>
+    </ul>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <p class="ends"><span>neuromorphic metamaterials</span><span class="line" aria-hidden="true"></span><span>emergent nonlinear dynamics</span></p>
+  <div class="foot-cols">
+    <p>Department of Physics<br>Blackett Laboratory<br>Imperial College London<br>South Kensington Campus<br>London SW7 2AZ</p>
+    <p><a href="mailto:your.email@imperial.ac.uk">your.email@imperial.ac.uk</a><br><a href="#">Google Scholar</a></p>
+  </div>
+</footer>
+<script src="js/fields.js?v=202611291607"></script>
+<script src="js/heading.js?v=202611291607"></script>
+</body>
+</html>
