@@ -13,25 +13,32 @@ linkedin:
 cv:
 ---
 <!--
-THIS IS YOUR PAGE. Edit this file on GitHub (open it, click the pencil icon, then Commit changes).
+THIS IS YOUR PAGE ON THE GROUP WEBSITE.
+To change it: click the pencil icon (top right on GitHub), edit, then press "Commit changes".
+The website updates itself about a minute later.
 
-The lines between the --- marks above are your details. Fill in what you like and leave the rest blank.
-  photo:       your photo file in this folder (square or portrait works best)
-  paper_name:  how your name appears in author lists, e.g. J. Smith. Your papers are then listed automatically.
-               Several spellings? Separate them with ;  e.g.  J. Smith; J. A. Smith
-  email, website, scholar, orcid, github, linkedin:  paste full links (orcid can be just the ID)
+THE DETAILS between the two --- lines (fill in what you like, leave the rest blank):
+  name:        your name, as you want it shown
+  role:        one of: Group lead / Postdoctoral researcher / PhD student / Former member
+  topics:      a few words on what you work on
+  photo:       your photo file in this folder (upload a new one with "Add file" > "Upload files")
+  paper_name:  how your name appears in author lists, e.g. A. Smith
+               (several spellings? separate with ;  e.g.  A. Smith; A. J. Smith)
+               Your papers from publications/papers.md are then listed on your page automatically.
+  email, website, scholar, orcid, github, linkedin:  paste links (orcid can be just the number)
   cv:          upload cv.pdf to this folder, then write  cv: cv.pdf
 
-Below the second --- is your page. Write normally:
-  A blank line starts a new paragraph.
-  ## Heading            makes a section heading
-  - item                makes a bullet list
-  [text](https://...)   makes a link
-  ![caption](art.jpg)   shows an image you uploaded to this folder; several image lines in a row make a gallery
-  You can also paste embed code (YouTube, SoundCloud, Bandcamp) on its own lines.
+YOUR PAGE goes below the second --- line. Just write:
+  a blank line starts a new paragraph
+  ## A heading             makes a section heading
+  - something              makes a bullet point
+  [text](https://...)      makes a link
+  *italic*  **bold**
+  ![caption](picture.jpg)  shows a picture you uploaded to this folder
+                           (several picture lines in a row make a gallery)
+  You can paste YouTube, SoundCloud or Bandcamp embed code on its own lines.
 
-To upload images or files: open this folder on GitHub, Add file, Upload files.
-This note is invisible on the site. Delete it whenever you like.
+This note is invisible on the website. You can delete it.
 -->
 
 Assistant Professor in the Department of Physics at Imperial College London and Royal Academy of Engineering Research Fellow. Visiting Professor at Tohoku University.

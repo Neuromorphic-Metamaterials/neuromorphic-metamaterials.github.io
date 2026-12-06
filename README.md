@@ -1,90 +1,83 @@
-# Neuromorphic Metamaterials: group website
+# Neuromorphic Metamaterials group website
 
-Plain static site. No build step, no external dependencies (fonts are self-hosted).
+**Everything here can be edited in your web browser. No software, no code.**
+You change a small text file, press **Commit changes**, and the website updates itself about a minute later.
+
+You need a GitHub account with access to this repository. If you can't see a pencil icon when you open a file, ask Jack to add you.
+
+---
+
+## Update your own page
+
+1. Open the **[team](team/)** folder, then your folder (e.g. `team/max-roxburgh`).
+2. Click **`profile.md`**, then the **pencil icon** (top right).
+3. Change what you like. The file explains itself: your details at the top, then your page written as normal text.
+4. Press **Commit changes** (green button), then **Commit changes** again.
+
+**New photo?** In your folder: **Add file → Upload files**, drop the photo in, commit.
+Call it `photo.jpg`, or write its name on the `photo:` line. Any size or shape is fine; the website resizes it.
+
+**Your papers** appear on your page automatically, from the publication list, by matching the `paper_name:` line in your profile (e.g. `A. Smith`).
+
+## Add a news post
+
+1. Open the **[news](news/)** folder.
+2. **Add file → Create new file**.
+3. Name it with the date and a few words, e.g. `2027-01-31-paper-in-nature-physics.md`
+4. Paste this, then fill it in:
 
 ```
-index.html  research.html  publications.html  people.html  network.html  funding.html  join.html  music.html
-css/site.css      palette, type, layout (variables at the top)
-js/fields.js      the three live background simulations
-fonts/            DM Sans (SIL Open Font License, see fonts/OFL-*.txt)
-assets/           favicon, people photos (assets/people/)
-.nojekyll         tells GitHub Pages to serve files as-is
+---
+title: Our paper is out in Nature Physics
+date: 2027-01-31
+author: Your Name
+---
+Write the post here. A blank line starts a new paragraph.
+
+[Read the paper](https://doi.org/10.xxxx/xxxxx)
 ```
 
-## Live backgrounds
+5. **Commit changes**. Done.
 
-Every page header runs one of five live fields, chosen at random on each page load and never the same
-twice in a row:
+Pictures: upload them to `news/images/`, then add a line like `![A caption](images/your-picture.jpg)` to the post.
+Not ready yet? Add `draft: yes` under the date and it stays hidden.
+To change or remove a post later, open its file and edit it, or use the **⋯** menu → **Delete file**.
 
-- `ice`: square artificial spin ice, Metropolis dynamics, emergent monopoles. Pointer writes domains.
-- `lasers`: random network laser on a Gabriel-graph waveguide mesh with a pixelated (DMD-style) pump and
-  saturable gain. Pointer pumps the network.
-- `kan`: physical Kolmogorov-Arnold network; each edge is a heterogeneous nonlinear device curve, retuned
-  by random perturbations. Pointer drives the nodes.
+## A new group member
 
-Each field draws into an offscreen buffer; the runner adds persistence, bloom, scanlines, grain and a
-vignette. The `look` object in each field sets its bloom and persistence.
+1. Open the **[team](team/)** folder and **Add file → Create new file**.
+2. Name it `firstname-lastname/profile.md` (typing the `/` makes the folder).
+3. Copy in everything from [`team/_new-member/profile.md`](team/_new-member/profile.md), fill it in, commit.
+4. Upload their photo into the new folder.
 
-- `kantask`: a small Kolmogorov-Arnold network [2, 5, 1] learning a 2D classification live in the browser.
-  Clicking adds a yellow or blue point; retrain and new points are under the caption.
-- `digits`: the network laser in drawing mode. Strokes become the pump pattern; a small perceptron
-  (64-96-10, trained offline on the scikit-learn 8x8 handwritten digits, stroke-rendered font digits and
-  synthetic mouse-drawn digits,
-  weights inline in `js/fields.js`) reads them. Not picked at random on touch screens, since drawing
-  would fight page scrolling; it can still be chosen from the list.
+When someone leaves, change their `role:` to `Former member` and they move to "Past members".
 
-- `fluid`: incompressible Navier-Stokes stirred by the pointer, stepped either by a real solver or by a
-  learned KAN stencil (neural-cellular-automaton style) trained on that solver. Training code in `tools/`.
+## Other things you can edit
 
-The first page of a visit shows only `ice`, `lasers` or `kan`; the others join once you move around the site.
+| What | Where |
+|---|---|
+| Publication list (also feeds everyone's pages) | [`publications/papers.md`](publications/papers.md) |
+| Collaborators on the network page | [`network/collaborators.md`](network/collaborators.md), photos in [`network/photos/`](network/photos/) |
 
-Force one with `?field=ice`, `lasers`, `kan`, `kantask`, `digits` or `fluid` on any page URL. Parameters sit at the top of
-each `make...()` function in `js/fields.js`. Users with reduced motion enabled get a still frame.
+---
 
-## Publish on GitHub Pages (free)
+## Did it work?
 
-1. Create a **public** repository, e.g. `neuromorphic-metamaterials`.
-2. Upload the contents of this folder to the repository root (drag and drop on the repo page works).
-3. Settings > Pages > Build and deployment: Source *Deploy from a branch*, Branch `main`, folder `/ (root)`.
-4. The site appears at `https://<username>.github.io/neuromorphic-metamaterials/` within a minute or two.
+Open the **Actions** tab at the top of this page.
+A green tick means your change is live. A red cross means the site could not be published: click it to see why, or ask Jack.
+A yellow warning means it **was** published but something in your file needs a look (for example a missing photo); click it for a plain-English note saying which file and what to fix.
 
-For a shorter address, create a GitHub organisation and name the repo `<org>.github.io`.
-A custom domain can be added later under Settings > Pages.
+## For whoever looks after the site
 
-## Editing
+- Text files that people edit: `team/`, `news/`, `network/`, `publications/`.
+- Design (styles, scripts, fonts, images): `site/`.
+- Page layouts and the fixed text of the main pages (home, research, join, funding, tunes): `build/build.py`.
+- The generator is plain Python 3 (Pillow is optional, for resizing photos). To preview locally:
 
-The header and footer are repeated in each page; change them in all five files.
+```
+python3 build/build.py
+python3 -m http.server -d _site 8000      # then open http://localhost:8000
+```
 
-- People: copy an `<li>` in `people.html`. Photo for the PI: replace the `.photo` div with
-  `<img class="photo" src="assets/people/jack.jpg" alt="Jack Gartside">` (portrait, 4:5).
-- Publications: copy an `<li>` (or a whole `.pub-year` block) in `publications.html`. The three papers on
-  the home page are listed separately in `index.html`.
-
-## Placeholders to replace
-
-- `your.email@imperial.ac.uk` (footer on every page, people, join)
-- Google Scholar and ORCID links (`href="#"`)
-- Paper links and author lists
-- Member names and topics
-
-## Team pages (for group members)
-
-Everyone has their own page at `team/<your-name>.html`, filled in from one file: `team/<your-name>/profile.md`.
-You only ever edit that file and upload things to your own folder.
-
-1. Ask Jack to add you to the GitHub organisation (write access).
-2. Open `team/<your-name>/profile.md` on GitHub, click the pencil icon, edit, then **Commit changes**.
-   The note at the top of the file explains every field. It is invisible on the site.
-3. Upload your photo, CV and any images (art, project pictures) into `team/<your-name>/`
-   with **Add file > Upload files**. Replace `photo.jpg` to change your photo.
-4. Your papers appear automatically if `paper_name` matches how your name is written in author lists.
-   The paper list itself lives in `data/papers.json` (Jack maintains it).
-
-New member: copy an existing `team/<name>.html` and `team/<name>/` folder, rename both to the new slug,
-change `data-slug="..."` inside the .html file, edit the new profile.md, and add a card to `people.html`.
-
-
-## Network page (network.html)
-Collaborators are listed in `build/network.py` (name, affiliation, link, region). To add a photo, put an
-image at `assets/network/<slug>.jpg` (for example `assets/network/tom-hayward.jpg`); the initials tile is
-replaced automatically. Without the generator, edit the cards in network.html directly.
+- `build/tools/` regenerates the contour field and the divider artwork (needs numpy, scipy, scikit-image). Rarely needed.
+- One-time setup on GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
