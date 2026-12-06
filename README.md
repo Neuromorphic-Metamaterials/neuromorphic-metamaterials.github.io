@@ -50,6 +50,7 @@ To change or remove a post later, open its file and edit it, or use the **⋯** 
 3. Copy in everything from [`team/_new-member/profile.md`](team/_new-member/profile.md), fill it in, commit.
 4. Upload their photo into the new folder.
 
+Master's and project students: `role: Master's student` puts them in their own section.
 When someone leaves, change their `role:` to `Former member` and they move to "Past members".
 
 ## Other things you can edit
@@ -81,3 +82,5 @@ python3 -m http.server -d _site 8000      # then open http://localhost:8000
 
 - `build/tools/` regenerates the contour field and the divider artwork (needs numpy, scipy, scikit-image). Rarely needed.
 - One-time setup on GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+- The publishing recipe is `.github/workflows/site.yml`. Folders whose names start with a dot are hidden on Mac and Windows and are skipped by GitHub's drag-and-drop upload, so if that file is missing on GitHub, make it with **Add file → Create new file**, type the name `.github/workflows/site.yml`, and paste in the contents.
+- The news page has a feed at `news/feed.xml`. A feed reader, or a small bot that posts new entries to Bluesky, can watch it.
