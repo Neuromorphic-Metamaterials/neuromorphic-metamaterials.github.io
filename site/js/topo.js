@@ -3,7 +3,11 @@
    (assets/topo/field.js, from tools/topo.py). Here the field is warped by a few slow travelling
    waves (0.03 to 0.07 Hz, different directions, so each region drifts in its own phase), breathes
    slowly, and carries sparse patches of faster, low-amplitude ripple. Contours are traced with
-   marching squares on a coarse grid. The halftone at the foot rises gradually and drifts.
+   marching squares on a coarse grid. The blue halftone is a lava lamp drawn through a cellular automaton:
+   blobs heat while they sit low in their band, rise once buoyant, stretch as they go, cool above the band
+   and sink back, merging with each other and with the foot as metaballs. Each dot is a cell with five
+   sizes; a cell grows one size per tick only next to a bigger neighbour, and shrinks once its neighbours
+   thin out, so edges creep and erode cell by cell, with a little twinkle.
    Kept light: capped canvas resolution, only the band on screen is redrawn, about 15 updates a
    second (more while scrolling), nothing at all when off screen or in a background tab. */
 (function () {
@@ -74,21 +78,26 @@
       r.on = false; c.classList.remove('hot');
       r.tm = setTimeout(() => { if (!r.on) c.classList.remove('lit'); }, 2600);   // let the plates finish fading first
     });
-    // lava-lamp blobs of halftone, drifting slowly up and down the panel
+    // lava-lamp blobs: about a third live in the foot and rise out of it, the rest cycle in bands further up
     S.blobs = [];
     S.makeBlobs = () => {
-      const n = Math.max(3, Math.min(14, Math.round(S.H / 270))); S.blobs = [];
+      const H = S.H, Hh = footH(H), n = Math.max(5, Math.min(26, Math.round(H / 190))); S.blobs = [];
       for (let b = 0; b < n; b++) {
-        const r = Math.random;
-        S.blobs.push({ cy: S.H * (.12 + .84 * Math.pow(r(), .75)), A: 110 + r() * 340, P: 48 + r() * 70, ph: r() * TAU,
-                       xf: .04 + .92 * r(), xa: .04 + .07 * r(), xP: 60 + r() * 70, xph: r() * TAU,
-                       rad: 60 + r() * 110, s: .28 + r() * .34, bph: r() * TAU });
+        const r = Math.random, low = b < Math.max(3, Math.round(n * .3));
+        let yBot, yTop;
+        if (low) { yBot = H - Hh * (.2 + .3 * r()); yTop = H - Hh - 60 - 460 * r(); }
+        else { const cy = H * (.06 + .8 * r()), hh = 120 + 320 * r(); yBot = Math.min(H - Hh * .45, cy + hh); yTop = Math.max(30, cy - hh); }
+        const x = S.W * (.04 + .92 * r());
+        S.blobs.push({ x, home: x, y: yTop + (yBot - yTop) * r(), vx: 0, vy: 0, T: r(), rad: 30 + 75 * Math.pow(r(), 1.4), yTop, yBot,
+                       wa: .03 + .08 * r(), wP: 50 + 70 * r(), wph: r() * TAU, s: .38 + .4 * r(), bph: r() * TAU });
       }
     };
     if (S.H) S.makeBlobs();
     return S;
   }
 
+  const footH = H => Math.min(H * .62, Math.max(520, innerHeight * .9));
+  const DL = [0, .13, .36, .7, 1.12];                // dot size for each cell level
   function draw(S, t) {
     const { ctx, W, H, dpr } = S; if (!W) return;
     const pr = S.panel.getBoundingClientRect();
@@ -206,51 +215,65 @@
       }
       ctx.fillStyle = BLUE; ctx.fill();
     }
-    // halftone: rises gradually from the foot, drifts slowly, individual dots shimmer a little;
-    // sparse lava-lamp blobs on the same dot grid drift up and down the panel and merge into the foot
-    const Hh = Math.min(H * .62, Math.max(520, innerHeight * .9)), c = W < 700 ? 8 : 10, top = Math.floor((H - Hh) / c) * c;
-    const ja = Math.max(0, Math.floor(y0 / c) - 1), jb = Math.min(Math.ceil(H / c), Math.ceil(y1 / c) + 1);
-    const ncol = Math.ceil(W / c) + 1, nrow = jb - ja + 1;
+    // ---- the halftone: lava lamp through a cellular automaton ----
+    const Hh = footH(H), c = W < 700 ? 8 : 10, top = Math.floor((H - Hh) / c) * c, sc = W < 700 ? .62 : 1;
+    const ncol = Math.ceil(W / c) + 1, nrowT = Math.ceil(H / c) + 2;
+    if (!S.cells || S.cellW !== ncol || S.cellH !== nrowT) {
+      S.cells = new Uint8Array(ncol * nrowT); S.prev = new Uint8Array(ncol * nrowT); S.rowT = new Float32Array(nrowT).fill(-1e9);
+      S.cellW = ncol; S.cellH = nrowT;
+    }
+    const dt = Math.min(.2, Math.max(0, t - (S.lt === undefined ? t : S.lt))); S.lt = t;
+    for (const B of S.blobs) {                         // heat low in the band, cool above it; buoyancy, drag, a slow sideways wander
+      const k = .1 * 60 / B.rad;                       // small blobs change temperature faster
+      if (B.y > B.yBot) B.T = Math.min(1, B.T + k * dt); else if (B.y < B.yTop) B.T = Math.max(0, B.T - k * dt);
+      B.vy = (B.vy - 34 * (B.T - .5) * dt) * Math.exp(-dt / 1.6);
+      const hx = B.home + W * B.wa * Math.sin(TAU * t / B.wP + B.wph);
+      B.vx = (B.vx + (hx - B.x) * .03 * dt) * Math.exp(-dt / 2.5);
+      B.x += B.vx * dt; B.y = Math.max(10, Math.min(H - 10, B.y + B.vy * dt));
+    }
+    const ja = Math.max(0, Math.floor(y0 / c) - 1), jb = Math.min(nrowT - 1, Math.ceil(y1 / c) + 1), nrow = jb - ja + 1;
     if (!S.bg || S.bg.length < ncol * nrow) S.bg = new Float32Array(ncol * nrow);
-    if (!S.rowHas || S.rowHas.length < nrow) S.rowHas = new Uint8Array(nrow);
-    const BG = S.bg, RH = S.rowHas; BG.fill(0, 0, ncol * nrow); RH.fill(0, 0, nrow);
-    const sc = W < 700 ? .62 : 1;
-    for (const B of S.blobs) {
-      const wv = Math.sin(TAU * t / B.P + B.ph), by = Math.max(30, Math.min(H - 20, B.cy + B.A * wv));
-      const bx = W * (B.xf + B.xa * Math.sin(TAU * t / B.xP + B.xph));
-      const sp = Math.abs(Math.cos(TAU * t / B.P + B.ph));                     // stretched while it moves
-      const br = B.rad * sc * (1 + .12 * Math.sin(t * .31 + B.bph)), rx = br * (1 - .1 * sp), ryy = br * (1 + .35 * sp);
+    const BG = S.bg; BG.fill(0, 0, ncol * nrow);
+    for (const B of S.blobs) {                         // metaball field: stretched along the motion, merging where they overlap
+      const sp = Math.min(1, Math.abs(B.vy) / 22), br = B.rad * sc * (1 + .09 * Math.sin(t * .45 + B.bph)) * 1.45;
+      const rx = br * (1 - .16 * sp), ryy = br * (1 + .5 * sp), by = B.y - B.vy * .35;   // the trailing side drawn out a little
       if (by + ryy < ja * c || by - ryy > jb * c) continue;
-      const str = B.s * (.4 + .6 * by / H);                                     // fainter and sparser higher up
+      const str = B.s * (.5 + .5 * B.y / H);           // fainter higher up
       const j0 = Math.max(ja, Math.floor((by - ryy) / c)), j1 = Math.min(jb, Math.ceil((by + ryy) / c));
-      const i0 = Math.max(0, Math.floor((bx - rx) / c)), i1 = Math.min(ncol - 1, Math.ceil((bx + rx) / c));
+      const i0 = Math.max(0, Math.floor((B.x - rx) / c)), i1 = Math.min(ncol - 1, Math.ceil((B.x + rx) / c));
       for (let j = j0; j <= j1; j++) {
         const dy = (j * c + c / 2 - by) / ryy, dy2 = dy * dy; if (dy2 >= 1) continue;
         for (let i = i0; i <= i1; i++) {
-          const dx = (i * c + c / 2 - bx) / rx, q = 1 - dx * dx - dy2; if (q <= 0) continue;
-          BG[(j - ja) * ncol + i] += str * q * q; RH[j - ja] = 1;
+          const dx = (i * c + c / 2 - B.x) / rx, q = 1 - dx * dx - dy2; if (q > 0) BG[(j - ja) * ncol + i] += str * q * q;
         }
       }
     }
+    const Lv = S.cells, P = S.prev, still = reduce;
+    P.set(Lv.subarray(Math.max(0, ja - 1) * ncol, Math.min(nrowT, jb + 2) * ncol), Math.max(0, ja - 1) * ncol);
     ctx.beginPath();
     for (let j = ja; j <= jb; j++) {
-      const y = j * c + c / 2, tt = (y - top) / Hh, foot = tt > 0;
-      if (!foot && !RH[j - ja]) continue;
-      const base = foot ? Math.pow(Math.min(tt, 1.02), 1.35) : 0;
-      const amp = foot ? Math.min(1, tt * 2.4) * (1.2 - Math.min(tt, 1)) : 0;
+      const y = j * c + c / 2, tt = (y - top) / Hh, foot = tt > 0, fresh = still || t - S.rowT[j] > 1.5; S.rowT[j] = t;
+      const base = foot ? Math.pow(Math.min(tt, 1.02), 1.35) : 0, amp = foot ? Math.min(1, tt * 2.4) * (1.2 - Math.min(tt, 1)) : 0;
       for (let i = 0; i < ncol; i++) {
-        const h1 = hash(i, j), h2 = hash(j + 7, i + 3);
-        const x = i * c + c / 2 + (h1 - .5) * 1.6;
-        let d = 0;
-        if (foot) d = base + .55 * amp * (noise(x * .011 + t * .05, y * .016 - t * .09) - .5) * 2 + .07 * amp * Math.sin(h2 * TAU + t * (1.3 + 2.2 * h1));
-        const bb = BG[(j - ja) * ncol + i];
-        if (bb > 0) {                                     // blobs: dots thin out rather than shrink, so edges stay grainy
-          const n2 = noise(x * .028 + t * .04, y * .028 - t * .07), keep = Math.min(1, bb * (1.1 + 2 * n2));
-          if (hash(i + 11, j + 5) < keep) d += .12 + bb * (.35 + .8 * n2);
-        }
-        if (d < .06) continue;
-        const r = c * .66 * Math.sqrt(Math.min(d, 1.3));
-        ctx.moveTo(x + r, y + (h2 - .5) * 1.6); ctx.arc(x, y + (h2 - .5) * 1.6, r, 0, TAU);
+        const x = i * c + c / 2, id = j * ncol + i;
+        let v = BG[(j - ja) * ncol + i];
+        if (foot) v += base + .6 * amp * (noise(x * .011 + t * .05, y * .016 - t * .09) - .5) * 2;
+        v *= .8 + .4 * hash(i + 11, j + 5);             // a fixed dither, so a gradient reads as halftone
+        const tg = v < .07 ? 0 : v < .26 ? 1 : v < .55 ? 2 : v < .9 ? 3 : 4;
+        let L = P[id];
+        if (fresh) L = tg;
+        else if (tg > L) {                             // grow only next to a bigger cell (or now and then on its own)
+          const nb = Math.max(i > 0 ? P[id - 1] : 0, i < ncol - 1 ? P[id + 1] : 0, j > 0 ? P[id - ncol] : 0, j < nrowT - 1 ? P[id + ncol] : 0);
+          if (nb > L || Math.random() < .03) L++;
+        } else if (tg < L) {                           // shrink once the neighbours thin out (or now and then regardless)
+          const n = (i > 0 && P[id - 1] >= L) + (i < ncol - 1 && P[id + 1] >= L) + (j > 0 && P[id - ncol] >= L) + (j < nrowT - 1 && P[id + ncol] >= L);
+          if (n < 3 || Math.random() < .2) L--;
+        } else if (L && Math.random() < .012) L += Math.random() < .5 ? -1 : (L < 4 ? 1 : -1);   // twinkle
+        Lv[id] = L;
+        if (!L) continue;
+        const h1 = hash(i, j), h2 = hash(j + 7, i + 3), r = c * .66 * Math.sqrt(DL[L]);
+        const xx = x + (h1 - .5) * 1.6, yy = y + (h2 - .5) * 1.6;
+        ctx.moveTo(xx + r, yy); ctx.arc(xx, yy, r, 0, TAU);
       }
     }
     ctx.fillStyle = BLUE; ctx.fill();
