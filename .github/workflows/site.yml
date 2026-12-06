@@ -1,0 +1,42 @@
+# Rebuilds and publishes the website every time anything is changed on the main branch.
+# You never need to touch this. To see whether a change went through: the "Actions" tab on GitHub.
+name: Publish the website
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:        # lets you rerun it by hand from the Actions tab
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:                # if several people save at once, only the newest build is published
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow
+      - name: Build the site
+        run: python build/build.py
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
