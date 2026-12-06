@@ -19,7 +19,7 @@ The website updates itself about a minute later.
 
 THE DETAILS between the two --- lines (fill in what you like, leave the rest blank):
   name:        your name, as you want it shown
-  role:        one of: Group lead / Postdoctoral researcher / PhD student / Former member
+  role:        one of: Group lead / Postdoctoral researcher / PhD student / Master's student / Former member
   topics:      a few words on what you work on
   photo:       your photo file in this folder (upload a new one with "Add file" > "Upload files")
   paper_name:  how your name appears in author lists, e.g. A. Smith
