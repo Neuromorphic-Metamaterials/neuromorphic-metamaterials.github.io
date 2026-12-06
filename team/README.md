@@ -14,6 +14,8 @@ Call it `photo.jpg`, or put its name on the `photo:` line of your profile. Any s
 **New member:** **Add file → Create new file**, name it `firstname-lastname/profile.md`,
 copy in [`_new-member/profile.md`](_new-member/profile.md) and fill it in. Then upload a photo into the new folder.
 
+**Master's and project students** are welcome too: use `role: Master's student` (or `Visiting researcher`, `Summer student`).
+
 **Someone has left:** change their `role:` line to `Former member`.
 
 Folders starting with `_` are templates and never appear on the site.
