@@ -17,21 +17,21 @@
  *
  * data-chrome: the liquid-chrome look instead (the home page). Broad smooth bands follow the distance to the bubbles,
  * so they wrap round each one like growth rings and drift slowly outwards; the bubbles are clean holes, and merge
- * smoothly when they meet. data-sc scales the bands (1 = ~22 px repeat). The pointer, or a finger, sends ripples
- * through the bands and a bloom of blue halftone dots, as hovering a news item does on the news page.
+ * smoothly when they meet. data-sc scales the bands (1 = ~22 px repeat). Moving the pointer, or a finger, over it
+ * drags the bands along like a finger through paint; they bend round the stroke and ease back over a second or two.
  *
  * ~30 frames a second, paused off screen or in a hidden tab, one still frame under reduced motion.
  * Without WebGL the host gets class "nogl".
  */
 (() => {
   'use strict';
-  const MAXB = 18;
+  const MAXB = 18, NT = 28;        // bubbles, and splats in the pointer's wake
   const SPEED = +new URLSearchParams(location.search).get('tissue-speed') || 1;   // for testing
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const VS = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }';
   const FS = deriv => `${deriv ? '#extension GL_OES_standard_derivatives : enable\n#define DERIV 1' : ''}
 precision highp float;
-uniform vec2 S, OFF; uniform float t, k, P, LW, JAG, VAR, BRK, RINGS, BUB, GRAIN, BIG, N1S, N2S, CHR, SC, FLOW; uniform vec4 B[${MAXB}], M; uniform vec3 tone;
+uniform vec2 S, OFF; uniform float t, k, P, LW, JAG, VAR, BRK, RINGS, BUB, GRAIN, BIG, N1S, N2S, CHR, SC, FLOW; uniform vec4 B[${MAXB}], T[${NT}]; uniform vec3 tone;
 vec2 h2(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return -1. + 2. * fract(sin(p) * 43758.5453); }
 float gn(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
   return mix(mix(dot(h2(i), f), dot(h2(i + vec2(1, 0)), f - vec2(1, 0)), u.x), mix(dot(h2(i + vec2(0, 1)), f - vec2(0, 1)), dot(h2(i + vec2(1, 1)), f - vec2(1, 1)), u.x), u.y); }
@@ -58,6 +58,10 @@ float phi(vec2 p){
 }
 float smin(float a, float b, float r){ float h = clamp(.5 + .5 * (b - a) / r, 0., 1.); return mix(b, a, h) - r * h * (1. - h); }
 vec4 chrome(vec2 px){
+  for (int i = 0; i < ${NT}; i++) {                                           // the pointer's wake: each splat drags the content along
+    vec4 w = T[i]; if (w.z == 0. && w.w == 0.) continue;
+    vec2 v = px - w.xy; px -= w.zw * exp(-dot(v, v) / 4900.);
+  }
   float d = 1e5;                                                               // distance to the nearest bubble, blended where they meet
   for (int i = 0; i < ${MAXB}; i++) { vec4 b = B[i]; if (b.w < .5) continue;
     d = smin(d, length(px - b.xy) - b.z - max(b.z, 0.) * .22 * gn(px / 38. + b.w), 26.); }
@@ -65,18 +69,6 @@ vec4 chrome(vec2 px){
   float n1 = N(px / s1 + vec2(.006 * t, -.005 * t)) * cos(a) + N(px / s1 + vec2(-.005 * t, .006 * t) + 40.) * sin(a);
   float n2 = N(px / (10. * SC) + vec2(0., .01 * t));
   float ph = d * .28 / SC + n1 * 2.1 * smoothstep(-10., 45., d) - FLOW * .16 * t;
-  float dp = length(px - M.xy), hd = 0.;
-  if (M.z > .002) {                                                            // the pointer: ripples running outwards
-    float fall = exp(-dp / 170.), front = 1. - exp(-max(0., M.w * 260. - dp) / 60.);
-    ph += M.z * fall * front * (1.7 * sin(dp * .055 - 2.1 * t) + .6 * sin(dp * .13 - 3.7 * t + 1.3));
-    if (dp < 170.) {                                                           // and a bloom of halftone dots, drifting and flickering
-      vec2 c = floor(px / 7.) * 7. + 3.5; float dc = length(c - M.xy);
-      float n = clamp(.5 + .7 * gn(c * .045 + vec2(.35 * t, -.5 * t)), 0., 1.);
-      float fl = .75 + .25 * sin(fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832 + 5. * t);
-      float s = M.z * exp(-max(dc - 14., 0.) / (26. + 22. * n)) * (.45 + .75 * n) * fl;
-      if (s > .07) hd = clamp((4.34 * sqrt(min(s, 1.2)) - length(px - c)) * k + .5, 0., 1.);
-    }
-  }
   float band = sin(ph) + .12 * n2 - .48;
 #ifdef DERIV
   float fw = fwidth(band);
@@ -84,7 +76,7 @@ vec4 chrome(vec2 px){
   float fw = (abs(cos(ph)) * .28 / SC + .03) / k;
 #endif
   float al = clamp(band / max(fw, 1e-4) + .5, 0., 1.) * clamp(d * k + .5, 0., 1.);
-  return vec4(vec3(.247, .373, .839) * hd + tone * al * (1. - hd), hd + al * (1. - hd));
+  return vec4(tone * al, al);
 }
 void main(){
   vec2 px = vec2(gl_FragCoord.x, S.y - gl_FragCoord.y) / k + OFF;              // css pixels, page-anchored
@@ -128,7 +120,7 @@ void main(){
     const hex = ds.tone || '#e8e4d8';
     gl.uniform3f(U('tone'), ...[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255));
     for (const key in C) gl.uniform1f(U(key), C[key]);
-    const uT = U('t'), uB = U('B[0]'), uOFF = U('OFF'), uM = U('M'), data = new Float32Array(MAXB * 4);
+    const uT = U('t'), uB = U('B[0]'), uOFF = U('OFF'), uW = U('T[0]'), data = new Float32Array(MAXB * 4), wake = new Float32Array(NT * 4);
 
     // ---------------- bubbles (in host coordinates) ----------------
     let seed = 11;
@@ -217,15 +209,39 @@ void main(){
       gl.uniform4fv(uB, data);
     }
 
-    // ---------------- the pointer (chrome look): ripples and a halftone bloom, building while it is there, fading after ----------------
-    const ptr = { x: 0, y: 0, tx: 0, ty: 0, h: 0, on: false, t0: 0 };
+    // ---------------- the pointer (chrome look): a wake of splats along its path, each dragging the bands, easing back ----------------
+    // Splats are laid every SP px along the path; a steady stroke moves the bands up to ~GAIN * 124 px (60 px), a little
+    // under the scale on which the drag fades, so the bands bend and stretch but never fold over.
+    const SP = 16, GAIN = .5, RELAX = 1.2;
+    let splats = [], cur = null, was = null, carry = 0;
     if (CHROME && !reduce) {
-      const at = e => { const r = cv.getBoundingClientRect(); ptr.tx = e.clientX - r.left; ptr.ty = e.clientY - r.top;
-        if (!ptr.on) { if (ptr.h < .1) { ptr.x = ptr.tx; ptr.y = ptr.ty; ptr.t0 = performance.now(); } ptr.on = true; } };
-      const off = () => { ptr.on = false; };
-      host.addEventListener('pointermove', at, { passive: true }); host.addEventListener('pointerdown', at, { passive: true });
+      host.style.touchAction = 'pan-y pinch-zoom';           // a sideways finger drags the bands; up and down still scrolls the page
+      const at = e => { const r = cv.getBoundingClientRect(); cur = { x: e.clientX - r.left, y: e.clientY - r.top }; };
+      const off = () => { cur = was = null; };
+      host.addEventListener('pointermove', at, { passive: true }); host.addEventListener('pointerdown', e => { off(); at(e); }, { passive: true });
       host.addEventListener('pointerleave', off); host.addEventListener('pointercancel', off);
       host.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') off(); });
+    }
+    function wakeStep(dt, oy) {
+      if (cur && was) {
+        const dx = cur.x - was.x, dy = cur.y - was.y, m = Math.hypot(dx, dy);
+        if (m > 0 && m < 500) {
+          const ux = dx / m, uy = dy / m; let s = SP - carry;
+          for (; s <= m; s += SP) splats.push({ x: was.x + ux * s, y: was.y + uy * s, vx: ux * SP * GAIN, vy: uy * SP * GAIN });
+          carry = m - (s - SP);
+        }
+      }
+      was = cur && { x: cur.x, y: cur.y };
+      const f = Math.exp(-dt / RELAX);
+      for (const p of splats) { p.vx *= f; p.vy *= f; }
+      splats = splats.filter(p => Math.abs(p.vx) + Math.abs(p.vy) > .03);
+      while (splats.length > NT) {                            // too many: merge the two oldest, which sit next to each other on the path
+        const a = splats[0], b = splats[1], wa = Math.hypot(a.vx, a.vy), wb = Math.hypot(b.vx, b.vy), w = wa + wb || 1;
+        splats.splice(0, 2, { x: (a.x * wa + b.x * wb) / w, y: (a.y * wa + b.y * wb) / w, vx: a.vx + b.vx, vy: a.vy + b.vy });
+      }
+      wake.fill(0);
+      splats.forEach((p, i) => { wake[i * 4] = p.x; wake[i * 4 + 1] = p.y + oy; wake[i * 4 + 2] = p.vx; wake[i * 4 + 3] = p.vy; });
+      gl.uniform4fv(uW, wake);
     }
 
     // ---------------- loop ----------------
@@ -234,11 +250,7 @@ void main(){
       const t = (now - t0) / 1000 * SPEED + 40, dt = prev ? Math.min(.1, (now - prev) / 1000) : 0;
       if (prev) step(dt * SPEED, t); prev = now;
       const oy = scroll ? cv.getBoundingClientRect().top - host.getBoundingClientRect().top : 0;
-      if (CHROME) {
-        ptr.h += ((ptr.on ? 1 : 0) - ptr.h) * (1 - Math.exp(-dt / (ptr.on ? .35 : 1.4)));
-        ptr.x += (ptr.tx - ptr.x) * (1 - Math.exp(-dt / .2)); ptr.y += (ptr.ty - ptr.y) * (1 - Math.exp(-dt / .2));
-        gl.uniform4f(uM, ptr.x, ptr.y + oy, ptr.h, (now - ptr.t0) / 1000);
-      }
+      if (CHROME) wakeStep(dt, oy);
       gl.uniform2f(uOFF, 0, oy); upload(t, oy); gl.uniform1f(uT, t);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3); cv.classList.add('ready');
     }
