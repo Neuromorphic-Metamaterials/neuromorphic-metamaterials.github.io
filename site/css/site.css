@@ -58,12 +58,14 @@ h3 { font-size: 19px; line-height: 1.2; letter-spacing: .06em; margin-bottom: 8p
 .mark:hover .mark-word { color: var(--gold); }
 .site-head nav { display: flex; gap: 22px; font-family: var(--spaced); font-size: 15px; letter-spacing: .24em; text-transform: lowercase; }
 .site-head nav a { text-decoration: none; color: var(--grey); }
+/* tablets: the links wrap onto a second row rather than running off the edge */
+@media (min-width: 641px) and (max-width: 1180px) { .site-head nav { flex-wrap: wrap; justify-content: flex-end; gap: 6px 16px; letter-spacing: .18em; } .site-head nav a { white-space: nowrap; } }
 .site-head nav a:hover { color: var(--cream); }
 .site-head nav a[aria-current="page"] { color: var(--gold); }
 
 /* ---------- live banner ---------- */
 .field { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; background: var(--black); border-bottom: 1px solid var(--rule); }
-.field.full { min-height: calc(100vh - 62px); min-height: calc(100svh - 62px); }
+.field.full { min-height: calc(82vh - 62px); min-height: calc(82svh - 62px); }
 .field.band { min-height: 52vh; }
 .field canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }
 .field::after {
@@ -81,7 +83,7 @@ h3 { font-size: 19px; line-height: 1.2; letter-spacing: .06em; margin-bottom: 8p
 /* the line of text that runs along the top of each banner */
 .run { position: absolute; top: 0; left: 0; z-index: 2; display: flex; width: max-content; padding: 14px 0;
   font-family: var(--spaced); font-weight: 500; font-size: 13px; letter-spacing: .55em; text-transform: lowercase; white-space: nowrap;
-  color: rgba(232, 228, 216, .55); animation: run 140s linear infinite; pointer-events: none; }
+  color: rgba(232, 228, 216, .9); background: rgba(7, 7, 7, .78); animation: run 340s linear infinite; pointer-events: none; }
 .run-track span { padding-right: .5em; }
 @keyframes run { to { transform: translateX(-50%); } }
 
@@ -115,6 +117,9 @@ html[data-head]:not([data-none]) .field.band h1 { font-size: clamp(26px, 5.28vw,
 .field-note { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 36px;
   width: 100%; padding: 0 var(--gutter) 16px; font-size: 13px; line-height: 1.5; color: var(--grey); }
 .field-note p { margin: 0; }
+.field-about { display: none; font: inherit; font-family: var(--spaced); font-size: 12px; letter-spacing: .14em; color: var(--grey); background: none; border: 0; border-bottom: 1px solid var(--rule-2); padding: 1px 0; cursor: pointer; }
+.field-note.open .field-about { color: var(--cream); border-color: var(--cream); }
+.field.slim { min-height: 34vh; }
 .field-pick { display: flex; flex-wrap: nowrap; gap: 4px 1.4em; white-space: nowrap; }
 .field-caption { flex: 1 1 420px; max-width: 62em; }
 .field-pick button { font: inherit; font-family: var(--spaced); font-size: 13px; letter-spacing: .14em; text-transform: lowercase;
@@ -309,8 +314,24 @@ span.net-card { cursor: default; }
 }
 @media (max-width: 640px) {
   .site-head { flex-direction: column; align-items: flex-start; gap: 10px; }
-  .site-head nav { flex-wrap: wrap; gap: 6px 18px; }
-  .field.band { min-height: 46vh; }
+  /* nav: one row that scrolls sideways, fading at the right edge */
+  .site-head nav { flex-wrap: nowrap; gap: 18px; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 4px 24px 4px 0;
+    -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent); mask-image: linear-gradient(90deg, #000 82%, transparent); }
+  .site-head nav::-webkit-scrollbar { display: none; }
+  .site-head nav a { white-space: nowrap; }
+  .field.band { min-height: 300px; }
+  .field.slim { min-height: 190px; }
+  .field.slim .field-note { display: none; }
+  /* the simulation picker scrolls sideways; its caption folds behind "about" */
+  .field-note { gap: 8px 18px; padding-bottom: 12px; }
+  .field-pick { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; padding-right: 24px;
+    -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent); mask-image: linear-gradient(90deg, #000 82%, transparent); }
+  .field-pick::-webkit-scrollbar { display: none; }
+  .field-pick button { white-space: nowrap; flex: none; }
+  .field-caption { display: none; }
+  .field-note.open .field-caption { display: block; flex-basis: 100%; }
+  .field-about { display: inline-block; }
+  .field-ctl { flex-wrap: wrap; white-space: normal; }
   .pub-year { grid-template-columns: 1fr; gap: 8px; }
   .pubs li, .pub-year .pubs li { grid-template-columns: 1fr; }
   .pubs li > * { grid-column: 1; }
@@ -396,24 +417,25 @@ span.net-card { cursor: default; }
    (js/topo.js); the card slips out of register like a misprinted plate and glows. js/topo.js sets .hot while the
    pointer is on a card and keeps .lit a little longer, so a card you leave fades out instead of stopping dead. */
 @property --hv { syntax: "<number>"; inherits: false; initial-value: 0; }
-@property --mx { syntax: "<length>"; inherits: false; initial-value: 6px; }
-@property --my { syntax: "<length>"; inherits: false; initial-value: 4px; }
+@property --mx { syntax: "<length>"; inherits: false; initial-value: 3px; }   /* width of the gold ring */
+@property --my { syntax: "<length>"; inherits: false; initial-value: 4px; }   /* width of the blue ring outside it */
 @property --gl { syntax: "<number>"; inherits: false; initial-value: 0; }
 .topo .cream-card { --hv: 0; transition: --hv 2.6s cubic-bezier(.3, .6, .3, 1); }
 .topo .cream-card.hot { --hv: 1; transition: --hv .55s ease; }
+/* everything is centred on the card: no offsets, so the rings and glow sit evenly all the way round */
 .topo .cream-card.lit {
-  box-shadow: calc(-1 * var(--mx, 6px)) var(--my, 4px) 0 0 rgba(215, 170, 82, calc(.78 * var(--hv, 0))),
-              var(--mx, 6px) calc(-1 * var(--my, 4px)) 0 0 rgba(63, 95, 214, calc(.92 * var(--hv, 0))),
-              0 0 calc(22px + 12px * var(--gl, 0)) calc(4px + 4px * var(--gl, 0)) rgba(63, 95, 214, calc(.6 * var(--hv, 0))),
+  box-shadow: 0 0 0 var(--mx, 3px) rgba(215, 170, 82, calc(.78 * var(--hv, 0))),
+              0 0 0 calc(var(--mx, 3px) + var(--my, 4px)) rgba(63, 95, 214, calc(.92 * var(--hv, 0))),
+              0 0 calc(22px + 12px * var(--gl, 0)) calc(4px + 4px * var(--gl, 0) + var(--mx, 3px) + var(--my, 4px)) rgba(63, 95, 214, calc(.6 * var(--hv, 0))),
               0 0 calc(70px + 30px * var(--gl, 0)) calc(18px + 10px * var(--gl, 0)) rgba(63, 95, 214, calc(.3 * var(--hv, 0))),
               inset 0 0 calc(26px + 10px * var(--gl, 0)) 3px rgba(63, 95, 214, calc(.35 * var(--hv, 0)));
   animation: plate-slip 3.2s steps(1, end) infinite, card-breathe 4.5s ease-in-out infinite;
 }
-@keyframes plate-slip {           /* the offset plates jump now and then, like a misfeeding press */
-  0%, 100% { --mx: 6px; --my: 4px; }
-  31% { --mx: 9px; --my: 2px; }  34% { --mx: 5px; --my: 5px; }
-  62% { --mx: 7px; --my: 6px; }  65% { --mx: 3px; --my: 3px; }  68% { --mx: 6px; --my: 4px; }
-  88% { --mx: 11px; --my: 1px; } 90% { --mx: 6px; --my: 4px; }
+@keyframes plate-slip {           /* the ring widths jump now and then, like a misfeeding press */
+  0%, 100% { --mx: 3px; --my: 4px; }
+  31% { --mx: 5px; --my: 2px; }  34% { --mx: 2px; --my: 5px; }
+  62% { --mx: 4px; --my: 6px; }  65% { --mx: 2px; --my: 3px; }  68% { --mx: 3px; --my: 4px; }
+  88% { --mx: 6px; --my: 2px; }  90% { --mx: 3px; --my: 4px; }
 }
 @keyframes card-breathe { 50% { --gl: 1; } }
 /* the quote marks fill with blue */
@@ -438,3 +460,13 @@ span.net-card { cursor: default; }
 .post-body .gallery figure { margin: 0; } .post-body .gallery figcaption { font-size: 14px; color: #5b574e; margin-top: 4px; }
 .post-body h2, .post-body h3 { font-weight: 500; text-transform: none; color: var(--card-ink); margin: 1em 0 .4em; font-size: 21px; }
 .post-body ul { margin: 0 0 .8em; padding-left: 1.2em; }
+
+/* a living contour layer behind a long panel: the canvas is one screen tall and sticks while the panel scrolls past */
+.topo { isolation: isolate; overflow: clip; }
+.topo > .tissue-wrap { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.tissue-wrap canvas.tissue { position: sticky; top: 0; display: block; width: 100%; height: 100vh; opacity: 0; transition: opacity .9s ease; }
+.tissue-wrap canvas.tissue.ready { opacity: 1; }
+/* home page header: the living chrome tissue (js/tissue.js); a still picture where WebGL is unavailable */
+.field canvas.tissue { opacity: 0; transition: opacity .9s ease; }
+.field canvas.tissue.ready { opacity: 1; }
+.field.nogl { background: var(--black) url(../assets/tissue-still.png) center / cover no-repeat; }
