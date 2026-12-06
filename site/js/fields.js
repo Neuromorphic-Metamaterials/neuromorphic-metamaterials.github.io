@@ -27,6 +27,7 @@
   'use strict';
   const canvas = document.getElementById('field');
   if (!canvas) return;
+  const LITE = document.documentElement.hasAttribute('data-lite');
   const view = canvas.getContext('2d');
   const buf = document.createElement('canvas');
   const ctx = buf.getContext('2d');          // fields draw here
@@ -960,7 +961,7 @@
     function setupInset(el) {
       iEl = el; el.innerHTML = '';
       const small = W < 700;
-      iW = small ? 180 : 232; iH = small ? 104 : 128; iDpr = Math.min(window.devicePixelRatio || 1, 2);
+      iW = small ? 180 : 232; iH = small ? 104 : 128; iDpr = LITE ? 1 : Math.min(window.devicePixelRatio || 1, 2);
       const lab = document.createElement('p'); lab.className = 'inset-label';
       lab.innerHTML = 'kan network <span>[12, 24, 2]</span>';
       iCv = document.createElement('canvas'); iCv.width = iW * iDpr; iCv.height = iH * iDpr; iCv.style.width = iW + 'px'; iCv.style.height = iH + 'px';
@@ -1127,7 +1128,7 @@
   // Nothing is built or drawn until the canvas has a real size; a ResizeObserver catches it.
   let sized = false, built = false;
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = LITE ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     const r = canvas.getBoundingClientRect();
     sized = r.width >= 8 && r.height >= 8;
     if (!sized) return;
@@ -1244,13 +1245,15 @@
     catch (err) { built = false; console.error('field', key, err); if (key !== 'ice') use('ice'); }
   }
 
-  let raf = 0, visible = true;
-  const loop = () => {
+  let raf = 0, visible = true, lastF = 0;
+  // at most 60 frames a second (120 Hz screens used to run everything twice as fast); lite mode draws 30 and steps twice
+  const loop = now => {
+    raf = requestAnimationFrame(loop);
+    if (now - lastF < (LITE ? 31 : 15)) return; lastF = now;
     if (built) {
-      try { field.step(); render(); }
+      try { field.step(); if (LITE) field.step(); render(); }
       catch (err) { console.error('field', key, err); built = false; if (key !== 'ice') use('ice'); }
     }
-    raf = requestAnimationFrame(loop);
   };
   const run = on => { cancelAnimationFrame(raf); if (on && !reduced) raf = requestAnimationFrame(loop); };
   new IntersectionObserver(es => { visible = es[0].isIntersecting; run(visible && !document.hidden); }).observe(canvas);

@@ -3,7 +3,10 @@
    so the letter edges change shape in place. Dots come from three dropout layers on staggered cycles:
    in each, dots grow and fade where they are, and when a layer has fully faded it re-rolls elsewhere.
    Colour misregistration fades in while the pointer is over the heading.
-   About 30 updates a second; paused off screen, in background tabs, and for reduced motion. */
+   About 30 updates a second; paused off screen, in background tabs, and for reduced motion.
+   Lite mode (phones, low memory) runs a lighter print: the same bleed, one or two dot layers instead of three,
+   no grit and no colour plates (there is no hover on a touch screen), a tighter filter box, and 5 updates a second,
+   a stop-motion boil: at film rates an animated SVG filter holds ~50 MB on a phone, at 5 a second ~10 MB. */
 (function () {
   'use strict';
   const h1 = document.querySelector('.field h1'), $ = id => document.getElementById(id);
@@ -11,10 +14,30 @@
 
   // o4, with the maximum bleed about 10% lower
   const P = { bs: 5.0, bA: 1.1, bT: 1.3, bP: 4.5, gs: 1.0, gP: 3.5, r0: .76, sS: 7, sP: 3.6, mx: 2.1, mo: .55 };
-  const L = 3, S = Math.sin, C = Math.cos, PI = Math.PI;
+  const LITE = document.documentElement.hasAttribute('data-lite');
+  const LITE_LAYERS = 2, LITE_STEP = 200;     // dot layers, and milliseconds between updates, in lite mode
+  const L = LITE ? LITE_LAYERS : 3, S = Math.sin, C = Math.cos, PI = Math.PI;
+  if (LITE) {
+    // a shorter filter: each primitive holds a full-size image of the heading, and on a phone screen that is most of the cost
+    const f = $('fx-print'), dots = [];
+    for (let l = 0; l < L; l++) dots.push(
+      `<feTurbulence id="fx-s${l}" type="fractalNoise" baseFrequency=".6 .28" numOctaves="1" seed="${31 + 16 * l}" result="s${l}"/>` +
+      `<feColorMatrix id="fx-m${l}" in="s${l}" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0 1" result="k${l}"/>` +
+      `<feComposite in="${l ? 'p' + (l - 1) : 'ink0'}" in2="k${l}" operator="in" result="p${l}"/>`);
+    f.setAttribute('x', '-3%'); f.setAttribute('width', '106%'); f.setAttribute('y', '-18%'); f.setAttribute('height', '136%');
+    f.innerHTML =
+      '<feTurbulence id="fx-ba" type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="5" result="na"/>' +
+      '<feTurbulence id="fx-bb" type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="17" result="nb"/>' +
+      '<feComposite id="fx-bm" in="na" in2="nb" operator="arithmetic" k2=".5" k3=".5" result="n1"/>' +
+      '<feDisplacementMap id="fx-d1" in="SourceAlpha" in2="n1" scale="5.6" xChannelSelector="R" yChannelSelector="G" result="w"/>' +
+      '<feGaussianBlur id="fx-b1" in="w" stdDeviation="1.85" result="b"/>' +
+      '<feComponentTransfer in="b" result="ink0"><feFuncA type="table" tableValues="0 0 .2 1 1"/></feComponentTransfer>' +
+      dots.join('') +
+      `<feFlood flood-color="#e8e4d8"/><feComposite in2="p${L - 1}" operator="in"/>`;
+  }
   const seed = () => 1 + Math.floor(Math.random() * 9000);
   const set = (id, a, x) => { const e = $(id); if (e) e.setAttribute(a, typeof x === 'number' ? x.toFixed(4) : x); };
-  ['fx-ba', 'fx-bb', 'fx-ga', 'fx-gb', 'fx-s0', 'fx-s1', 'fx-s2'].forEach(id => set(id, 'seed', seed()));
+  ['fx-ba', 'fx-bb', 'fx-ga', 'fx-gb', 'fx-s0', 'fx-s1', 'fx-s2'].forEach(id => set(id, 'seed', seed()));   // missing ones are skipped
 
   // everything is tuned at a 76px heading; scale lengths with the real size so small headings stay legible
   let K = 1;
@@ -51,9 +74,10 @@
   function frame(s, dt) {
     const cb = xfade('b', P.bP, s, 'fx-ba', 'fx-bb', 'fx-bm');
     set('fx-d1', 'scale', (P.bs + P.bA * S(s / P.bT)) * cb * K);
+    specks(s);
+    if (LITE) { flip = !flip; h1.style.filter = `url(#fx-print) brightness(${flip ? 1 : 1.0001})`; return; }
     const cg = xfade('g', P.gP, s, 'fx-ga', 'fx-gb', 'fx-gm');
     set('fx-d2', 'scale', P.gs * cg * Math.max(K, .6));
-    specks(s);
     hov += (target - hov) * Math.min(1, dt * (target ? 3 : 2));
     const m = P.mo * hov, j = .35 * hov * K, mx = P.mx * K;
     set('fx-fg', 'flood-opacity', m); set('fx-fb', 'flood-opacity', m * .9);
@@ -78,7 +102,7 @@
   if (window.IntersectionObserver) new IntersectionObserver(es => { on = es[0].isIntersecting; }).observe(h1);
   (function loop(now) {
     requestAnimationFrame(loop);
-    if (!on || document.hidden || now - last < 24) return;   // ~30 updates a second on 60 Hz screens, ~40 on 120 Hz
+    if (!on || document.hidden || now - last < (LITE ? LITE_STEP : 24)) return;   // full: ~30 updates a second on 60 Hz screens, ~40 on 120 Hz
     const dt = Math.min(.2, (now - prev) / 1000); prev = now; last = now;
     frame(now / 1000, dt);
   })(performance.now());

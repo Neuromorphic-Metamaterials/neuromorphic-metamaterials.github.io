@@ -45,12 +45,13 @@
     const cv = document.createElement('canvas'); cv.className = 'topo-cv'; cv.setAttribute('aria-hidden', 'true');
     panel.prepend(cv); panel.classList.add('live');
     const ctx = cv.getContext('2d');
-    const S = { cv, ctx, panel, W: 0, H: 0, dpr: 1, vals: null, visible: true, last: -1e9, lastY: -1 };
+    const S = { cv, ctx, panel, W: 0, H: 0, dpr: 1, vals: null, visible: true, last: -1e9, lastY: -1,
+      line: panel.dataset.line || BLUE, lw: +panel.dataset.lw || 0, noLines: panel.dataset.lines === 'none' };   // data-lines="none": another layer draws them
     const size = () => {
       const W = panel.clientWidth, H = panel.clientHeight;
       if (!W || !H) return;
       // cap the backing store at about 6 megapixels whatever the screen
-      const dpr = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(6e6 / (W * H)));
+      const dpr = Math.min(document.documentElement.hasAttribute('data-lite') ? 1 : devicePixelRatio || 1, 1.5, Math.sqrt(6e6 / (W * H)));
       S.W = W; S.H = H; S.dpr = dpr;
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       S.full = true;
@@ -115,6 +116,7 @@
     // signed distance from (x, y) to a card's rounded rectangle, css px
     const sdf = (C, x, y) => { const qx = Math.abs(x - C.cx) - C.hx + C.rr, qy = Math.abs(y - C.cy) - C.hy + C.rr;
       const ox = qx > 0 ? qx : 0, oy = qy > 0 ? qy : 0; return Math.sqrt(ox * ox + oy * oy) + Math.min(Math.max(qx, qy), 0) - C.rr; };
+    if (!S.noLines) {
     // each term is a * sin(kx*fx + ky*fy + w*t + p) = a * (sin X cos Y + cos X sin Y): tabulate X per column, Y per row
     const terms = [...WX.map(q => [0, ...q]), ...WY.map(q => [1, ...q]),
                    [2, .05, .0035, -.0027, .21, 0],            // slow breathing of the levels
@@ -186,7 +188,8 @@
         }
       }
     }
-    ctx.strokeStyle = BLUE; ctx.lineWidth = W < 700 ? 1.4 : 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.strokeStyle = S.line; ctx.lineWidth = S.lw || (W < 700 ? 1.4 : 2); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+    }
 
     // halftone bloom: blue dots flaring off the hovered card's edge, drifting and flickering
     for (const C of lit) {
