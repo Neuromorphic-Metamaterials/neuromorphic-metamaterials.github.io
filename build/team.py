@@ -1,7 +1,7 @@
 # ---------------- team (from team/<folder>/profile.md) ----------------
 # Every folder in team/ with a profile.md is a person. Folders starting with _ are ignored (templates).
 TEAM_DIR = os.path.join(ROOT, "team")
-GROUPS = [("pdra", "Postdoctoral researchers"), ("phd", "PhD students"), ("other", "Visitors and project students"),
+GROUPS = [("pdra", "Postdoctoral researchers"), ("phd", "PhD students"), ("other", "Master's and project students"),
           ("lead", "Group lead"), ("past", "Past members")]
 
 def group_of(role):
@@ -76,7 +76,7 @@ for m in MEMBERS:
     write(f"team/{m['slug']}.html", head(f"{m['name']} | Neuromorphic Metamaterials",
           esc(f"{m['name']}, {m['role']}, Neuromorphic Metamaterials group, Imperial College London."), "../")
      + header("people.html", "../")
-     + field("band", f'<span class="as-written">{esc(m["name"])}</span>')
+     + field("band slim", f'<span class="as-written">{esc(m["name"])}</span>')
      + f'''
 <main>
   <article class="member">

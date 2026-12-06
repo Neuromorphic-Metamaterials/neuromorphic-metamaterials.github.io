@@ -10,7 +10,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 OUT = os.path.join(ROOT, "_site")
 V = time.strftime("%Y%m%d%H%M")
-REPO = "Neuromorphic-Metamaterials/neuromorphic-metamaterials.github.io"   # for the "edit this page" links
+REPO = "Neuromorphic-Metamaterials/neuromorphic-metamaterials.github.io"
+SITE = "https://neuromorphic-metamaterials.github.io/"   # the public address, for the news feed   # for the "edit this page" links
 BRANCH = "main"
 
 exec(open(os.path.join(HERE, "content.py"), encoding="utf-8").read())
@@ -37,6 +38,12 @@ def head(title, desc, pre=""):
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <link rel="icon" href="{pre}assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="application/atom+xml" title="Neuromorphic Metamaterials news" href="{pre}news/feed.xml">
+<script>/* lite mode for phones, low-memory devices and data saver: the same interactions, less memory and battery.
+   Force it with ?lite=1 (or off with ?lite=0) */
+(function () {{ var q = (location.search.match(/[?&]lite=([01])/) || [])[1], c = navigator.connection;
+var lite = q ? q === '1' : (matchMedia('(max-width: 700px)').matches || (navigator.deviceMemory && navigator.deviceMemory < 4) || (c && c.saveData));
+if (lite) document.documentElement.setAttribute('data-lite', ''); }})();</script>
 <link rel="preload" href="{pre}fonts/DMSans.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="{pre}fonts/ArchivoBlack.woff" as="font" type="font/woff" crossorigin>
 <script>/* trial: heading settings, one picked per load. Force with ?head=<name>; hover the title to see which one it is */
@@ -100,15 +107,22 @@ FXSVG = """  <svg class="fx-defs" width="0" height="0" aria-hidden="true" focusa
     </filter>
   </svg>"""
 
-def field(kind, title_html, lede="", sub=None):
+NOTE = """  <div class="field-note" aria-live="polite">
+    <p class="field-pick" id="field-pick"></p>
+    <button class="field-about" type="button" aria-expanded="false" onclick="var n = this.parentNode; n.classList.toggle('open'); this.setAttribute('aria-expanded', n.classList.contains('open'))">about</button>
+    <p class="field-caption" id="field-caption"></p>
+    <div class="field-ctl" id="field-ctl" hidden></div>
+    <div class="field-out" id="field-out" hidden></div>
+  </div>"""
+def field(kind, title_html, lede="", sub=None, live=None):
     lede_html = f'\n      <p class="lede">{lede}</p>' if lede else ""
     sub_html = f'\n      <p class="spaced">{sub}</p>' if sub else ""
     run = f'<span>{RUN}</span>' * 3
     return f"""
 <!-- Live background: one of three simulations, picked at random on each page load (js/fields.js). -->
 <section class="field {kind}">
-  <canvas id="field" aria-hidden="true"></canvas>
-  <div class="field-scroll" id="field-scroll" hidden><span>scroll here</span></div>
+  {'<canvas id="tissue" class="tissue" data-chrome data-sc="1" data-dens="75000" data-r=".11" aria-hidden="true"></canvas>' if live == "tissue" else '<canvas id="field" aria-hidden="true"></canvas>'}
+  {'' if live == "tissue" else '<div class="field-scroll" id="field-scroll" hidden><span>scroll here</span></div>'}
   <div class="run" aria-hidden="true"><div class="run-track">{run}</div><div class="run-track">{run}</div></div>
 {FXSVG}
   <div class="field-text">
@@ -116,12 +130,7 @@ def field(kind, title_html, lede="", sub=None):
       <h1>{title_html}</h1>{sub_html}{lede_html}
     </div>
   </div>
-  <div class="field-note" aria-live="polite">
-    <p class="field-pick" id="field-pick"></p>
-    <p class="field-caption" id="field-caption"></p>
-    <div class="field-ctl" id="field-ctl" hidden></div>
-    <div class="field-out" id="field-out" hidden></div>
-  </div>
+{NOTE if live != "tissue" else ""}
 </section>
 """
 
@@ -174,7 +183,8 @@ write("index.html", head("Neuromorphic Metamaterials | Imperial College London",
  + header("index.html")
  + field("full", 'neuromorphic<span class="l2">metamaterials</span>',
          sub="research group",
-         lede="We build computing hardware from the physics of nanoscale magnets, light and electrons, and train the material itself to learn.")
+         lede="We build computing hardware from the physics of nanoscale magnets, light and electrons, and train the material itself to learn.",
+         live="tissue")
  + f'''
 <main>
   <section class="block">
@@ -211,7 +221,7 @@ write("index.html", head("Neuromorphic Metamaterials | Imperial College London",
     <div class="prose"><p>We are looking for PhD students and postdocs who want to build hardware that learns. <a href="join.html">How to apply</a>.</p></div>
   </section>
 </main>
-''' + FOOT)
+''' + foot("", f'<script src="js/tissue.js?v={V}"></script>\n'))
 
 # ---------------- research ----------------
 write("research.html", head("Research | Neuromorphic Metamaterials", "Research themes of the Neuromorphic Metamaterials group: nanomagnetic physics and networks, magnonics, neuromorphic photonics and physical learning.")
