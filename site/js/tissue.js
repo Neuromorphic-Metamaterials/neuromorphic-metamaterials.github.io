@@ -22,8 +22,12 @@
  * projection), driven by a few slow invisible stirrers and by the pointer or a finger. The shader reads, from a small
  * texture, where each pixel's content has been carried from; that map relaxes back over a few seconds, so the
  * pattern swirls and unwinds rather than tangling for ever.
- * An element .field-logo in the host (the home page's nm disc) is a fixed hole: the bands wrap round it and the
- * fluid flows round it like a stone in a stream, so it stays still and round while everything else moves.
+ * An element .field-logo in the host (the home page's nm disc) sits in a fixed hole whose edge undulates gently.
+ * Once its distance field (data-field) has loaded, the disc itself is drawn here, live: the rim, the letters, and
+ * chrome bands that drift, undulate and swirl, with the fluid running inside the disc as in a dish, so the pointer
+ * stirs it too. The still picture stays as the fallback.
+ * Sweeping the pointer through a hole, or the flow stretching one thin, splits it in two: the halves start as one
+ * shape, neck apart as the bands flow into the gap, and drift away from each other.
  *
  * ~30 frames a second, paused off screen or in a hidden tab, one still frame under reduced motion.
  * Without WebGL the host gets class "nogl".
@@ -37,6 +41,7 @@
   const FS = deriv => `${deriv ? '#extension GL_OES_standard_derivatives : enable\n#define DERIV 1' : ''}
 precision highp float;
 uniform vec2 S, OFF; uniform float t, k, P, LW, JAG, VAR, BRK, RINGS, BUB, GRAIN, BIG, N1S, N2S, CHR, SC, FLOW; uniform vec4 B[${MAXB}]; uniform vec3 tone; uniform sampler2D DT; uniform vec2 GS; uniform float CELL;
+uniform vec4 LG; uniform sampler2D LT; uniform float LON;
 vec2 h2(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return -1. + 2. * fract(sin(p) * 43758.5453); }
 float gn(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
   return mix(mix(dot(h2(i), f), dot(h2(i + vec2(1, 0)), f - vec2(1, 0)), u.x), mix(dot(h2(i + vec2(0, 1)), f - vec2(0, 1)), dot(h2(i + vec2(1, 1)), f - vec2(1, 1)), u.x), u.y); }
@@ -66,14 +71,43 @@ vec2 dec(vec2 ij){                                                           // 
   vec4 c = floor(texture2D(DT, (clamp(ij, vec2(0.), GS - 1.) + .5) / GS) * 255. + .5);
   return (vec2(c.r * 256. + c.g, c.b * 256. + c.a) - 32768.) / 64.;
 }
+float lf(vec2 q){                                                            // the letters' signed distance, source px (+ outside)
+  vec3 f = texture2D(LT, q / 1500. + .5).rgb; float fine = f.g * 16. - 8.;
+  return mix(fine, f.r * 400. - 40., smoothstep(4.5, 7.5, abs(fine)));       // blend, so there is no seam where they meet
+}
+vec4 logo(vec2 p0, vec2 D){                                                    // the nm disc, live (source px: disc radius 700)
+  float kk = 700. / LG.z, px1 = k / kk;                                        // source px per css px; device px per source px
+  vec2 q = (p0 - LG.xy) * kk;
+  float dk = lf(q), drim = 700. - length(q) + 1.4 * gn(q / 4.);
+  vec2 qd = q + D * kk * smoothstep(0., 30., dk);                              // the bands ride the fluid, held still beside the letters
+  float dkd = lf(qd), dall = min(700. - length(qd), dkd);
+  float a = .1 * t, sw = .14 * sin(.15 * t + length(qd) / 120.);
+  vec2 qs = mat2(cos(sw), -sin(sw), sin(sw), cos(sw)) * qd;                     // a slow swirl
+  float n1 = N(qs / 85. + vec2(.02 * t, -.015 * t)) * cos(a) + N(qs / 85. + vec2(-.015 * t, .02 * t) + 40.) * sin(a);
+  float n2 = N(qd / 20. + vec2(0., .02 * t));
+  float band = sin(dall * .175 + n1 * 2.1 * (1. - exp(-max(dkd, 0.) / 19.2)) - .6 * t) + .12 * n2 - .48;
+#ifdef DERIV
+  float fw = fwidth(band);
+#else
+  float fw = (abs(cos(dall * .175)) * .175 + .03) / px1;
+#endif
+  float inner = clamp(band / max(fw, 1e-4) + .5, 0., 1.) * clamp((drim - 11.8) * px1 + .5, 0., 1.);
+  float rim = clamp((7. - drim) * px1 + .5, 0., 1.);
+  float speck = step(1.3, n2) * step(7., drim) * step(drim, 11.8);
+  float al = max(max(inner, rim), speck) * clamp(drim * px1 + .5, 0., 1.) * clamp(dk * px1 + .5, 0., 1.);
+  return vec4(tone * al, al);
+}
 vec4 chrome(vec2 px){
+  vec2 p0 = px, D = vec2(0.);
   if (CELL > 0.) {                                                             // where the fluid has carried this pixel's content from
     vec2 g = px / CELL - .5, i = floor(g), f = g - i;
-    px += mix(mix(dec(i), dec(i + vec2(1., 0.)), f.x), mix(dec(i + vec2(0., 1.)), dec(i + vec2(1., 1.)), f.x), f.y);
+    D = mix(mix(dec(i), dec(i + vec2(1., 0.)), f.x), mix(dec(i + vec2(0., 1.)), dec(i + vec2(1., 1.)), f.x), f.y);
+    px += D;
   }
+  if (LON > .5 && length(p0 - LG.xy) < LG.z + 3.) return logo(p0, D);
   float d = 1e5;                                                               // distance to the nearest bubble, blended where they meet
   for (int i = 0; i < ${MAXB}; i++) { vec4 b = B[i]; if (b.w < .5) continue;
-    d = smin(d, length(px - b.xy) - b.z - (b.w > 999. ? 0. : max(b.z, 0.) * .22 * gn(px / 38. + b.w)), 26.); }
+    d = smin(d, length(px - b.xy) - b.z - (b.w > 999. ? (b.w - 1000.) * gn(px / 45. + vec2(.05 * t, -.04 * t) + 3.) : max(b.z, 0.) * .22 * gn(px / 38. + b.w)), 26.); }
   float a = .07 * t, s1 = 44. * SC;
   float n1 = N(px / s1 + vec2(.006 * t, -.005 * t)) * cos(a) + N(px / s1 + vec2(-.005 * t, .006 * t) + 40.) * sin(a);
   float n2 = N(px / (10. * SC) + vec2(0., .01 * t));
@@ -139,9 +173,10 @@ void main(){
     function measure() {
       anchor = null; if (!logo) return;
       const a = logo.getBoundingClientRect(), c = cv.getBoundingClientRect(); if (!a.width) return;
-      anchor = { x: a.left + a.width / 2 - c.left, y: a.top + a.height / 2 - c.top, r: a.width / 2 + Math.max(14, a.width * .07) };
+      const rl = a.width / 2, r = rl + Math.max(16, a.width * .075);
+      anchor = { x: a.left + rl - c.left, y: a.top + a.height / 2 - c.top, r, rl, wob: Math.min(.06 * r, (r - rl - 6) / .7) };
     }
-    const EV = { born: 0, merged: 0, collapsed: 0 }; cv.tissue = { events: EV, count: () => bubbles.length };
+    const EV = { born: 0, merged: 0, collapsed: 0 }; cv.tissue = { events: EV, count: () => bubbles.length, list: () => bubbles.map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.r), b.st]) };
     const affinity = (a, b) => { const x = Math.sin(a.id * 12.9898 + b.id * 78.233) * 43758.5453; return x - Math.floor(x); };
     // slow stream function: a few broad modes, so the drift is smooth and swirling, never compressive
     const MODES = [[1 / 700, 1 / 900, .035, 0], [-1 / 1100, 1 / 600, .028, 1.7], [1 / 500, -1 / 1300, .05, 3.9]];
@@ -180,20 +215,21 @@ void main(){
         const a = bubbles[i], b = bubbles[j]; if (a.st !== 'live' || b.st !== 'live') continue;
         const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, R = a.r + b.r;
         if (d > R * 1.3 + 160) continue;
-        if (affinity(a, b) < .42) {
+        const sib = (a.sib === b.id || b.sib === a.id) && Math.min(a.age, b.age) < 14;
+        if (!sib && affinity(a, b) < .42) {
           if (d < R * .9) {                                                         // they touch: the smaller is swallowed
             const [big, small] = a.r >= b.r ? [a, b] : [b, a];
             small.st = 'merge'; small.into = big; EV.merged++; big.rt = Math.min(R0 * 2.1, Math.hypot(big.rt, small.r)); big.life += 25;
           } else if (d < R + 140) { const f = 3 * (1 - (d - R) / 140); a.vx += dx / d * f * dt; a.vy += dy / d * f * dt; b.vx -= dx / d * f * dt; b.vy -= dy / d * f * dt; }
         } else {
-          const gap = R * 1.3 + 36;
-          if (d < gap) { const f = 26 * (1 - d / gap); a.vx -= dx / d * f * dt; a.vy -= dy / d * f * dt; b.vx += dx / d * f * dt; b.vy += dy / d * f * dt; }
+          const gap = sib ? R * 1.1 + 18 : R * 1.3 + 36;                           // halves of a split part just far enough to read as two
+          if (d < gap) { const f = (sib ? 18 : 26) * (1 - d / gap); a.vx -= dx / d * f * dt; a.vy -= dy / d * f * dt; b.vx += dx / d * f * dt; b.vy += dy / d * f * dt; }
         }
       }
       for (const b of bubbles) {
         const e = x => 1 - Math.exp(-dt / x);
         if (b.st === 'live') {
-          b.age += dt; b.r += (b.rt - b.r) * e(7);
+          b.age += dt; b.r += (b.rt - b.r) * e(b.fast && b.age < 5 ? b.fast : 7);
           if (b.age > b.life && live.length > 3) { b.st = 'die'; EV.collapsed++; }
         } else if (b.st === 'die') {                                                // collapse, faster as it goes
           b.r = Math.max(0, b.r - (2 + .09 * (b.rt - b.r + 2) ** 1.25) * dt); if (b.r < .5) b.w = 0;
@@ -215,7 +251,7 @@ void main(){
       const near = bubbles.filter(b => b.y + 3 * b.r > oy && b.y - 3 * b.r < oy + H);
       if (near.length > MAXB) near.sort((a, b) => Math.abs(a.y - oy - H / 2) - Math.abs(b.y - oy - H / 2));
       const o = anchor ? 1 : 0;
-      if (anchor) { data[0] = anchor.x; data[1] = anchor.y + oy; data[2] = anchor.r; data[3] = 1000; }
+      if (anchor) { data[0] = anchor.x; data[1] = anchor.y + oy; data[2] = anchor.r; data[3] = 1000 + anchor.wob; gl.uniform4f(uLG, anchor.x, anchor.y + oy, anchor.rl, 0); }
       near.slice(0, MAXB - o).forEach((b, i) => { i += o;
         const breathe = 1 + .07 * Math.sin(.33 * t + b.ph) + .035 * Math.sin(.81 * t + 2 * b.ph);
         data[i * 4] = b.x; data[i * 4 + 1] = b.y; data[i * 4 + 2] = b.r * breathe; data[i * 4 + 3] = 1;
@@ -231,12 +267,25 @@ void main(){
     const LITE = document.documentElement.hasAttribute('data-lite');
     const CELL = LITE ? 22 : 16, JAC = LITE ? 10 : 18, RELAX = 6, DAMP = 2.6, VORT = .55;
     let GW = 0, GH = 0, Uv, Vv, U2, V2, Pr, Dv, Dx, Dy, Dx2, Dy2, Wc, TB, AM = null;
-    const tex = CHROME ? gl.createTexture() : null;
+    const tex = CHROME ? gl.createTexture() : null, uLG = U('LG'); let logoLive = false;
     if (CHROME) {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
       for (const [k2, v2] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
         gl.texParameteri(gl.TEXTURE_2D, k2, v2);
       gl.uniform1i(U('DT'), 0);
+      gl.uniform1i(U('LT'), 1);
+      if (logo && logo.dataset.field) {                             // the live disc: once its field has loaded, the still picture steps aside
+        const im = new Image();
+        im.onload = () => {
+          const lt = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, lt);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im);
+          for (const [k2, v2] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
+            gl.texParameteri(gl.TEXTURE_2D, k2, v2);
+          gl.activeTexture(gl.TEXTURE0); gl.uniform1f(U('LON'), 1); logoLive = true;
+          frame(performance.now());
+        };
+        im.src = logo.dataset.field;
+      }
     } else gl.uniform1f(U('CELL'), 0);
     function fluidSize() {
       GW = Math.ceil(W / CELL) + 1; GH = Math.ceil(H / CELL) + 1; const n = GW * GH, F = () => new Float32Array(n);
@@ -245,8 +294,8 @@ void main(){
       if (anchor) {                                                 // 0 inside the logo's hole, rising to 1 a little beyond it
         AM = F();
         for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
-          const d = Math.hypot(i * CELL - anchor.x, j * CELL - anchor.y), e = Math.min(1, Math.max(0, (d - anchor.r) / 90));
-          AM[j * GW + i] = e * e * (3 - 2 * e);
+          const d = Math.hypot(i * CELL - anchor.x, j * CELL - anchor.y), e = Math.min(1, Math.max(0, (d - anchor.r - 6) / 36));
+          AM[j * GW + i] = d < anchor.rl - 6 ? 1 : e * e * (3 - 2 * e);   // free inside the disc, still in the ring, then free again
         }
       }
       gl.uniform2f(U('GS'), GW, GH); gl.uniform1f(U('CELL'), CELL);
@@ -273,6 +322,48 @@ void main(){
       host.addEventListener('pointerleave', off); host.addEventListener('pointercancel', off);
       host.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') off(); });
     }
+    // ---------------- splitting a hole in two ----------------
+    function split(b, ux, uy) {
+      if (b.st !== 'live' || b.r < .55 * R0 || b.age < 1.2 || bubbles.length > MAXB - 3) return false;
+      const base = { st: 'live', w: 1, age: 0, into: null, life: 50 + rnd() * 90, rt: b.rt * .72, r: b.r, fast: 1.1 };
+      const c1 = { ...base, id: nextId++, x: b.x + ux * 2, y: b.y + uy * 2, vx: b.vx + ux * 22, vy: b.vy + uy * 22, ph: rnd() * 6.28 };
+      const c2 = { ...base, id: nextId++, x: b.x - ux * 2, y: b.y - uy * 2, vx: b.vx - ux * 22, vy: b.vy - uy * 22, ph: rnd() * 6.28 };
+      c1.sib = c2.id; c2.sib = c1.id; bubbles.splice(bubbles.indexOf(b), 1, c1, c2); EV.split = (EV.split || 0) + 1; return true;
+    }
+    let lastP = null, strainT = 0;
+    function splits(dt) {
+      if (!GW) return;
+      const at = (A, x, y) => samp(A, x / CELL, y / CELL);
+      // a sweep of the pointer through a hole cuts it across the sweep
+      if (ptr && performance.now() - ptr.t < 120) {
+        if (lastP && dt > 0) {
+          const sx = ptr.x - lastP.x, sy = ptr.y - lastP.y, L = Math.hypot(sx, sy);
+          if (L > 1 && L / dt > 220) for (const b of bubbles.slice()) {
+            const cx = b.x - at(Dx, b.x, b.y), cy = b.y - at(Dy, b.x, b.y);          // where the hole shows on screen
+            const u = Math.max(0, Math.min(1, ((cx - lastP.x) * sx + (cy - lastP.y) * sy) / (L * L)));
+            if (Math.hypot(lastP.x + sx * u - cx, lastP.y + sy * u - cy) < .6 * b.r) split(b, -sy / L, sx / L);
+          }
+        }
+        lastP = { x: ptr.x, y: ptr.y };
+      } else lastP = null;
+      // a hole the flow has stretched thin pinches off along its length
+      if ((strainT += dt) < .25) return; strainT = 0;
+      for (const b of bubbles.slice()) {
+        if (b.st !== 'live' || b.age < 6 || b.r < .7 * R0) continue;                 // no cascades: a fresh child cannot pinch again
+        const x = b.x - at(Dx, b.x, b.y), y = b.y - at(Dy, b.x, b.y), h = CELL;
+        const a11 = 1 + (at(Dx, x + h, y) - at(Dx, x - h, y)) / (2 * h), a12 = (at(Dx, x, y + h) - at(Dx, x, y - h)) / (2 * h);
+        const a21 = (at(Dy, x + h, y) - at(Dy, x - h, y)) / (2 * h), a22 = 1 + (at(Dy, x, y + h) - at(Dy, x, y - h)) / (2 * h);
+        const det = a11 * a22 - a12 * a21; if (Math.abs(det) < 1e-3) continue;
+        const m11 = a22 / det, m12 = -a12 / det, m21 = -a21 / det, m22 = a11 / det;        // screen shape = this map of the circle
+        const p = m11 * m11 + m12 * m12, q = m11 * m21 + m12 * m22, r2 = m21 * m21 + m22 * m22;
+        const tr = (p + r2) / 2, dd = Math.sqrt(((p - r2) / 2) ** 2 + q * q), l1 = tr + dd, l2 = Math.max(1e-6, tr - dd);
+        if (Math.sqrt(l1 / l2) < 2.3) continue;
+        let ex = q, ey = l1 - p; if (Math.abs(ex) + Math.abs(ey) < 1e-6) { ex = 1; ey = 0; }
+        const mx = a11 * ex + a12 * ey, my = a21 * ex + a22 * ey, ml = Math.hypot(mx, my) || 1;   // the long axis, in the hole's own frame
+        if (split(b, mx / ml, my / ml)) break;                                        // at most one pinch per check
+      }
+    }
+
     function fluidStep(dt, t) {
       if (!GW || dt <= 0) return;
       const c = CELL;
@@ -346,13 +437,14 @@ void main(){
       const t = (now - t0) / 1000 * SPEED + 40, dt = prev ? Math.min(.1, (now - prev) / 1000) : 0;
       if (prev) step(dt * SPEED, t); prev = now;
       const oy = scroll ? cv.getBoundingClientRect().top - host.getBoundingClientRect().top : 0;
-      if (CHROME) fluidStep(dt * SPEED, t);
+      if (CHROME) { fluidStep(dt * SPEED, t); splits(dt * SPEED); }
       if (anchor) for (const b of bubbles) {                       // bubbles keep clear of the logo's hole
         const dx = b.x - anchor.x, dy = b.y - anchor.y, d = Math.hypot(dx, dy) || 1, m = anchor.r + b.r + 36;
         if (d < m) { const f = (m - d) * Math.min(1, dt * SPEED * 1.5); b.x += dx / d * f; b.y += dy / d * f; }
       }
       gl.uniform2f(uOFF, 0, oy); upload(t, oy); gl.uniform1f(uT, t);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3); cv.classList.add('ready');
+      if (logoLive && logo && !logo.classList.contains('live')) logo.classList.add('live');
     }
     function loop(now) {
       if (!vis || document.hidden) { prev = 0; return; }
