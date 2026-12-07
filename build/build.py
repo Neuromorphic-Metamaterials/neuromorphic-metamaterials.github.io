@@ -11,6 +11,7 @@ ROOT = os.path.dirname(HERE)
 OUT = os.path.join(ROOT, "_site")
 V = time.strftime("%Y%m%d%H%M")
 REPO = "Neuromorphic-Metamaterials/neuromorphic-metamaterials.github.io"
+PALETTE = os.environ.get("NM_PALETTE", "colour")   # "mono": every simulation in black and white (the KAN classifier keeps its two colours)
 SITE = "https://neuromorphic-metamaterials.github.io/"   # the public address, for the news feed   # for the "edit this page" links
 BRANCH = "main"
 
@@ -22,13 +23,13 @@ open(os.path.join(OUT, ".nojekyll"), "w").close()
 EMAIL = "your.email@imperial.ac.uk"
 SCHOLAR = "#"
 
-MARK = '''<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="14" width="10" height="4" rx="2"/><rect x="20" y="14" width="10" height="4" rx="2"/><rect x="14" y="2" width="4" height="10" rx="2"/><rect x="14" y="20" width="4" height="10" rx="2"/><circle cx="16" cy="16" r="2.4"/></svg>'''
+MARK = '''<svg class="nm" viewBox="0 0 1612.0 585.0" aria-hidden="true"><g transform="translate(-46.0,581.0) scale(1,-1)"><path transform="translate(0.0,0)" d="M50 0V577H265V387L222 433Q254 495 308.5 526.0Q363 557 430 557Q493 557 544.0 531.5Q595 506 624.5 452.0Q654 398 654 312V0H428V273Q428 324 410.0 345.5Q392 367 361 367Q338 367 318.5 356.5Q299 346 287.5 322.0Q276 298 276 257V0Z"/><path transform="translate(662.0,0)" d="M50 0V577H265V390L221 434Q252 496 304.0 526.5Q356 557 420 557Q492 557 547.5 519.5Q603 482 622 401L553 412Q583 480 640.5 518.5Q698 557 774 557Q836 557 885.5 531.5Q935 506 963.5 452.0Q992 398 992 312V0H766V273Q766 324 749.0 345.5Q732 367 705 367Q685 367 669.0 357.0Q653 347 643.5 325.5Q634 304 634 267V0H408V273Q408 324 392.0 345.5Q376 367 347 367Q327 367 311.0 357.0Q295 347 285.5 325.5Q276 304 276 267V0Z"/></g></svg>'''
 
 NAV = [("news.html", "news"), ("research.html", "research"), ("publications.html", "publications"), ("people.html", "team"), ("network.html", "network"), ("funding.html", "funding"), ("music.html", "tunes"), ("join.html", "join")]
 
 def head(title, desc, pre=""):
     return f"""<!doctype html>
-<html lang="en-GB">
+<html lang="en-GB"{' data-palette="mono"' if PALETTE == "mono" else ""}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -43,7 +44,9 @@ def head(title, desc, pre=""):
    Force it with ?lite=1 (or off with ?lite=0) */
 (function () {{ var q = (location.search.match(/[?&]lite=([01])/) || [])[1], c = navigator.connection;
 var lite = q ? q === '1' : (matchMedia('(max-width: 700px)').matches || (navigator.deviceMemory && navigator.deviceMemory < 4) || (c && c.saveData));
-if (lite) document.documentElement.setAttribute('data-lite', ''); }})();</script>
+if (lite) document.documentElement.setAttribute('data-lite', '');
+var pq = (location.search.match(/[?&]palette=(mono|colour)/) || [])[1];   /* ?palette=mono or ?palette=colour to compare */
+if (pq === 'mono') document.documentElement.setAttribute('data-palette', 'mono'); else if (pq) document.documentElement.removeAttribute('data-palette'); }})();</script>
 <link rel="preload" href="{pre}fonts/DMSans.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="{pre}fonts/ArchivoBlack.woff" as="font" type="font/woff" crossorigin>
 <script>/* trial: heading settings, one picked per load. Force with ?head=<name>; hover the title to see which one it is */
@@ -124,6 +127,7 @@ def field(kind, title_html, lede="", sub=None, live=None):
   {'<canvas id="tissue" class="tissue" data-chrome data-sc="1" data-dens="75000" data-r=".11" aria-hidden="true"></canvas>' if live == "tissue" else '<canvas id="field" aria-hidden="true"></canvas>'}
   {'' if live == "tissue" else '<div class="field-scroll" id="field-scroll" hidden><span>scroll here</span></div>'}
   <div class="run" aria-hidden="true"><div class="run-track">{run}</div><div class="run-track">{run}</div></div>
+  {'<img class="field-logo" src="assets/nm-disc.png" alt="nm, the Neuromorphic Metamaterials logo" width="840" height="840">' if live == "tissue" else ''}
 {FXSVG}
   <div class="field-text">
     <div>
