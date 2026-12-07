@@ -36,11 +36,13 @@
   'use strict';
   const MAXB = 18;                 // bubbles
   const SPEED = +new URLSearchParams(location.search).get('tissue-speed') || 1;   // for testing
+  // a fresh layout on every visit: holes, stirrers and contour texture all follow this seed (?tissue-seed=N pins one)
+  const SEED = (+new URLSearchParams(location.search).get('tissue-seed') || 1 + Math.floor(Math.random() * 2147483645)) % 2147483647 || 1;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const VS = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }';
   const FS = deriv => `${deriv ? '#extension GL_OES_standard_derivatives : enable\n#define DERIV 1' : ''}
 precision highp float;
-uniform vec2 S, OFF; uniform float t, k, P, LW, JAG, VAR, BRK, RINGS, BUB, GRAIN, BIG, N1S, N2S, CHR, SC, FLOW; uniform vec4 B[${MAXB}]; uniform vec3 tone; uniform sampler2D DT; uniform vec2 GS; uniform float CELL;
+uniform vec2 S, OFF, SD; uniform float t, k, P, LW, JAG, VAR, BRK, RINGS, BUB, GRAIN, BIG, N1S, N2S, CHR, SC, FLOW; uniform vec4 B[${MAXB}]; uniform vec3 tone; uniform sampler2D DT; uniform vec2 GS; uniform float CELL;
 uniform vec4 LG; uniform sampler2D LT; uniform float LON;
 vec2 h2(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return -1. + 2. * fract(sin(p) * 43758.5453); }
 float gn(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
@@ -107,10 +109,10 @@ vec4 chrome(vec2 px){
   if (LON > .5 && length(p0 - LG.xy) < LG.z + 3.) return logo(p0, D);
   float d = 1e5;                                                               // distance to the nearest bubble, blended where they meet
   for (int i = 0; i < ${MAXB}; i++) { vec4 b = B[i]; if (b.w < .5) continue;
-    d = smin(d, length(px - b.xy) - b.z - (b.w > 999. ? (b.w - 1000.) * gn(px / 45. + vec2(.05 * t, -.04 * t) + 3.) : max(b.z, 0.) * .22 * gn(px / 38. + b.w)), 26.); }
-  float a = .07 * t, s1 = 44. * SC;
-  float n1 = N(px / s1 + vec2(.006 * t, -.005 * t)) * cos(a) + N(px / s1 + vec2(-.005 * t, .006 * t) + 40.) * sin(a);
-  float n2 = N(px / (10. * SC) + vec2(0., .01 * t));
+    d = smin(d, length(px - b.xy) - b.z - (b.w > 999. ? (b.w - 1000.) * gn(px / 45. + vec2(.05 * t, -.04 * t) + 3. + SD) : max(b.z, 0.) * .22 * gn(px / 38. + b.w)), 26.); }
+  float a = .07 * t + SD.x, s1 = 44. * SC;
+  float n1 = N(px / s1 + SD + vec2(.006 * t, -.005 * t)) * cos(a) + N(px / s1 - SD.yx + vec2(-.005 * t, .006 * t) + 40.) * sin(a);
+  float n2 = N(px / (10. * SC) + SD * 1.7 + vec2(0., .01 * t));
   float ph = d * .28 / SC + n1 * 2.1 * smoothstep(-10., 45., d) - FLOW * .16 * t;
   float band = sin(ph) + .12 * n2 - .48;
 #ifdef DERIV
@@ -163,10 +165,12 @@ void main(){
     const hex = ds.tone || '#e8e4d8';
     gl.uniform3f(U('tone'), ...[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255));
     for (const key in C) gl.uniform1f(U(key), C[key]);
+    { let s = SEED; const r = () => (s = (s * 48271) % 2147483647) / 2147483647; gl.uniform2f(U('SD'), 120 * r(), 120 * r()); }
     const uT = U('t'), uB = U('B[0]'), uOFF = U('OFF'), data = new Float32Array(MAXB * 4);
 
     // ---------------- bubbles (in host coordinates) ----------------
-    let seed = 11;
+    let seed = SEED;
+    for (let i = 0; i < 5; i++) seed = (seed * 16807) % 2147483647;              // stir the first draws
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     let W = 0, H = 0, SH = 0, R0 = 60, bubbles = [], nextId = 1;
     const logo = CHROME ? host.querySelector('.field-logo') : null; let anchor = null;   // the fixed hole round the logo, canvas px
