@@ -2,7 +2,7 @@
 name: Joseph O'Brien
 role: PhD student
 topics: nanomagnetism
-photo: photo.jpg
+photo: image.jpg
 paper_name:
 email: j.obrien26@imperial.ac.uk
 website:
