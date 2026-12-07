@@ -54,6 +54,8 @@ h3 { font-size: 19px; line-height: 1.2; letter-spacing: .06em; margin-bottom: 8p
 .mark svg { width: 20px; height: 20px; fill: var(--cream); transition: transform .6s; }
 .mark svg circle { fill: var(--gold); }
 .mark:hover svg { transform: rotate(90deg); }
+.mark svg.nm { width: auto; height: 15px; }
+.mark:hover svg.nm { transform: none; fill: var(--gold); }
 .mark-word { font-size: 14px; font-weight: 600; letter-spacing: .14em; color: var(--cream); }
 .mark:hover .mark-word { color: var(--gold); }
 .site-head nav { display: flex; gap: 22px; font-family: var(--spaced); font-size: 15px; letter-spacing: .24em; text-transform: lowercase; }
@@ -470,3 +472,12 @@ span.net-card { cursor: default; }
 .field canvas.tissue { opacity: 0; transition: opacity .9s ease; }
 .field canvas.tissue.ready { opacity: 1; }
 .field.nogl { background: var(--black) url(../assets/tissue-still.png) center / cover no-repeat; }
+
+/* home page: the nm disc sits in a fixed hole in the moving chrome (js/tissue.js keeps the bands and the flow clear of it) */
+.field-logo { position: absolute; z-index: 2; pointer-events: none; display: block; height: auto;
+  width: clamp(160px, min(28vw, 38vh), 440px); right: var(--gutter); top: calc(54px + 2vh); }
+@media (max-width: 700px) { .field-logo { width: min(54vw, 32vh); right: auto; left: 50%; transform: translateX(-50%); top: 58px; } }
+.field.nogl .field-logo { border-radius: 50%; background: var(--black); box-shadow: 0 0 0 22px var(--black); }
+
+/* black and white palette (data-palette="mono" on <html>): the gold and blue accents become cream and grey */
+html[data-palette="mono"] { --gold: #e8e4d8; --blue: #b8b4a8; }
