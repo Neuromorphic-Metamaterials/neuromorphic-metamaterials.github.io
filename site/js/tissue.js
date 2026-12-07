@@ -17,21 +17,26 @@
  *
  * data-chrome: the liquid-chrome look instead (the home page). Broad smooth bands follow the distance to the bubbles,
  * so they wrap round each one like growth rings and drift slowly outwards; the bubbles are clean holes, and merge
- * smoothly when they meet. data-sc scales the bands (1 = ~22 px repeat). Moving the pointer, or a finger, over it
- * drags the bands along like a finger through paint; they bend round the stroke and ease back over a second or two.
+ * smoothly when they meet. data-sc scales the bands (1 = ~22 px repeat). The whole pattern is stirred like dye by a
+ * small fluid simulation on a coarse grid (16 px cells; semi-Lagrangian advection, vorticity confinement, a pressure
+ * projection), driven by a few slow invisible stirrers and by the pointer or a finger. The shader reads, from a small
+ * texture, where each pixel's content has been carried from; that map relaxes back over a few seconds, so the
+ * pattern swirls and unwinds rather than tangling for ever.
+ * An element .field-logo in the host (the home page's nm disc) is a fixed hole: the bands wrap round it and the
+ * fluid flows round it like a stone in a stream, so it stays still and round while everything else moves.
  *
  * ~30 frames a second, paused off screen or in a hidden tab, one still frame under reduced motion.
  * Without WebGL the host gets class "nogl".
  */
 (() => {
   'use strict';
-  const MAXB = 18, NT = 28;        // bubbles, and splats in the pointer's wake
+  const MAXB = 18;                 // bubbles
   const SPEED = +new URLSearchParams(location.search).get('tissue-speed') || 1;   // for testing
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const VS = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }';
   const FS = deriv => `${deriv ? '#extension GL_OES_standard_derivatives : enable\n#define DERIV 1' : ''}
 precision highp float;
-uniform vec2 S, OFF; uniform float t, k, P, LW, JAG, VAR, BRK, RINGS, BUB, GRAIN, BIG, N1S, N2S, CHR, SC, FLOW; uniform vec4 B[${MAXB}], T[${NT}]; uniform vec3 tone;
+uniform vec2 S, OFF; uniform float t, k, P, LW, JAG, VAR, BRK, RINGS, BUB, GRAIN, BIG, N1S, N2S, CHR, SC, FLOW; uniform vec4 B[${MAXB}]; uniform vec3 tone; uniform sampler2D DT; uniform vec2 GS; uniform float CELL;
 vec2 h2(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return -1. + 2. * fract(sin(p) * 43758.5453); }
 float gn(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
   return mix(mix(dot(h2(i), f), dot(h2(i + vec2(1, 0)), f - vec2(1, 0)), u.x), mix(dot(h2(i + vec2(0, 1)), f - vec2(0, 1)), dot(h2(i + vec2(1, 1)), f - vec2(1, 1)), u.x), u.y); }
@@ -57,14 +62,18 @@ float phi(vec2 p){
   return mix(grainy, loops, RINGS) + GRAIN * n1 + .1 * wave;
 }
 float smin(float a, float b, float r){ float h = clamp(.5 + .5 * (b - a) / r, 0., 1.); return mix(b, a, h) - r * h * (1. - h); }
+vec2 dec(vec2 ij){                                                           // one grid node of the flow map: 16 bits a component
+  vec4 c = floor(texture2D(DT, (clamp(ij, vec2(0.), GS - 1.) + .5) / GS) * 255. + .5);
+  return (vec2(c.r * 256. + c.g, c.b * 256. + c.a) - 32768.) / 64.;
+}
 vec4 chrome(vec2 px){
-  for (int i = 0; i < ${NT}; i++) {                                           // the pointer's wake: each splat drags the content along
-    vec4 w = T[i]; if (w.z == 0. && w.w == 0.) continue;
-    vec2 v = px - w.xy; px -= w.zw * exp(-dot(v, v) / 4900.);
+  if (CELL > 0.) {                                                             // where the fluid has carried this pixel's content from
+    vec2 g = px / CELL - .5, i = floor(g), f = g - i;
+    px += mix(mix(dec(i), dec(i + vec2(1., 0.)), f.x), mix(dec(i + vec2(0., 1.)), dec(i + vec2(1., 1.)), f.x), f.y);
   }
   float d = 1e5;                                                               // distance to the nearest bubble, blended where they meet
   for (int i = 0; i < ${MAXB}; i++) { vec4 b = B[i]; if (b.w < .5) continue;
-    d = smin(d, length(px - b.xy) - b.z - max(b.z, 0.) * .22 * gn(px / 38. + b.w), 26.); }
+    d = smin(d, length(px - b.xy) - b.z - (b.w > 999. ? 0. : max(b.z, 0.) * .22 * gn(px / 38. + b.w)), 26.); }
   float a = .07 * t, s1 = 44. * SC;
   float n1 = N(px / s1 + vec2(.006 * t, -.005 * t)) * cos(a) + N(px / s1 + vec2(-.005 * t, .006 * t) + 40.) * sin(a);
   float n2 = N(px / (10. * SC) + vec2(0., .01 * t));
@@ -120,12 +129,18 @@ void main(){
     const hex = ds.tone || '#e8e4d8';
     gl.uniform3f(U('tone'), ...[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255));
     for (const key in C) gl.uniform1f(U(key), C[key]);
-    const uT = U('t'), uB = U('B[0]'), uOFF = U('OFF'), uW = U('T[0]'), data = new Float32Array(MAXB * 4), wake = new Float32Array(NT * 4);
+    const uT = U('t'), uB = U('B[0]'), uOFF = U('OFF'), data = new Float32Array(MAXB * 4);
 
     // ---------------- bubbles (in host coordinates) ----------------
     let seed = 11;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     let W = 0, H = 0, SH = 0, R0 = 60, bubbles = [], nextId = 1;
+    const logo = CHROME ? host.querySelector('.field-logo') : null; let anchor = null;   // the fixed hole round the logo, canvas px
+    function measure() {
+      anchor = null; if (!logo) return;
+      const a = logo.getBoundingClientRect(), c = cv.getBoundingClientRect(); if (!a.width) return;
+      anchor = { x: a.left + a.width / 2 - c.left, y: a.top + a.height / 2 - c.top, r: a.width / 2 + Math.max(14, a.width * .07) };
+    }
     const EV = { born: 0, merged: 0, collapsed: 0 }; cv.tissue = { events: EV, count: () => bubbles.length };
     const affinity = (a, b) => { const x = Math.sin(a.id * 12.9898 + b.id * 78.233) * 43758.5453; return x - Math.floor(x); };
     // slow stream function: a few broad modes, so the drift is smooth and swirling, never compressive
@@ -140,7 +155,7 @@ void main(){
       const rt = R0 * (.55 + rnd() * .85);
       for (let tries = 0; tries < 30; tries++) {
         const x = rnd() * W, y = rnd() * SH;
-        if (bubbles.every(b => Math.hypot(b.x - x, b.y - y) > (b.r + rt) * 1.35 + 30)) {
+        if (bubbles.every(b => Math.hypot(b.x - x, b.y - y) > (b.r + rt) * 1.35 + 30) && (!anchor || Math.hypot(anchor.x - x, anchor.y - y) > anchor.r + rt + 50)) {
           const life = 50 + rnd() * 110;
           if (!grown) EV.born++;
           bubbles.push({ id: nextId++, x, y, vx: 0, vy: 0, r: grown ? rt : 0, rt, w: 1, st: 'live', life, age: grown ? rnd() * life * .7 : 0, into: null, ph: rnd() * 6.28 });
@@ -155,6 +170,7 @@ void main(){
       cv.width = Math.round(W * k); cv.height = Math.round(H * k); gl.viewport(0, 0, cv.width, cv.height);
       gl.uniform2f(U('S'), cv.width, cv.height); gl.uniform1f(U('k'), k);
       R0 = Math.max(48, Math.min(W, H) * RS);
+      measure(); if (CHROME) fluidSize();
       if (w0 && s0) bubbles.forEach(b => { b.x *= W / w0; b.y *= SH / s0; });
       else { for (let i = 0; i < target(); i++) spawn(true); }
     }
@@ -198,7 +214,9 @@ void main(){
       data.fill(0);
       const near = bubbles.filter(b => b.y + 3 * b.r > oy && b.y - 3 * b.r < oy + H);
       if (near.length > MAXB) near.sort((a, b) => Math.abs(a.y - oy - H / 2) - Math.abs(b.y - oy - H / 2));
-      near.slice(0, MAXB).forEach((b, i) => {
+      const o = anchor ? 1 : 0;
+      if (anchor) { data[0] = anchor.x; data[1] = anchor.y + oy; data[2] = anchor.r; data[3] = 1000; }
+      near.slice(0, MAXB - o).forEach((b, i) => { i += o;
         const breathe = 1 + .07 * Math.sin(.33 * t + b.ph) + .035 * Math.sin(.81 * t + 2 * b.ph);
         data[i * 4] = b.x; data[i * 4 + 1] = b.y; data[i * 4 + 2] = b.r * breathe; data[i * 4 + 3] = 1;
         if (CHROME) {   // a small bubble is set back, so a newborn swells into the bands and a dying one fades out of them
@@ -209,39 +227,117 @@ void main(){
       gl.uniform4fv(uB, data);
     }
 
-    // ---------------- the pointer (chrome look): a wake of splats along its path, each dragging the bands, easing back ----------------
-    // Splats are laid every SP px along the path; a steady stroke moves the bands up to ~GAIN * 124 px (60 px), a little
-    // under the scale on which the drag fades, so the bands bend and stretch but never fold over.
-    const SP = 16, GAIN = .5, RELAX = 1.2;
-    let splats = [], cur = null, was = null, carry = 0;
+    // ---------------- the fluid (chrome look) ----------------
+    const LITE = document.documentElement.hasAttribute('data-lite');
+    const CELL = LITE ? 22 : 16, JAC = LITE ? 10 : 18, RELAX = 6, DAMP = 2.6, VORT = .55;
+    let GW = 0, GH = 0, Uv, Vv, U2, V2, Pr, Dv, Dx, Dy, Dx2, Dy2, Wc, TB, AM = null;
+    const tex = CHROME ? gl.createTexture() : null;
+    if (CHROME) {
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+      for (const [k2, v2] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
+        gl.texParameteri(gl.TEXTURE_2D, k2, v2);
+      gl.uniform1i(U('DT'), 0);
+    } else gl.uniform1f(U('CELL'), 0);
+    function fluidSize() {
+      GW = Math.ceil(W / CELL) + 1; GH = Math.ceil(H / CELL) + 1; const n = GW * GH, F = () => new Float32Array(n);
+      Uv = F(); Vv = F(); U2 = F(); V2 = F(); Pr = F(); Dv = F(); Dx = F(); Dy = F(); Dx2 = F(); Dy2 = F(); Wc = F(); TB = new Uint8Array(n * 4);
+      AM = null;
+      if (anchor) {                                                 // 0 inside the logo's hole, rising to 1 a little beyond it
+        AM = F();
+        for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
+          const d = Math.hypot(i * CELL - anchor.x, j * CELL - anchor.y), e = Math.min(1, Math.max(0, (d - anchor.r) / 90));
+          AM[j * GW + i] = e * e * (3 - 2 * e);
+        }
+      }
+      gl.uniform2f(U('GS'), GW, GH); gl.uniform1f(U('CELL'), CELL);
+    }
+    const samp = (A, x, y) => {                                     // bilinear, in cell units
+      x = x < 0 ? 0 : x > GW - 1.001 ? GW - 1.001 : x; y = y < 0 ? 0 : y > GH - 1.001 ? GH - 1.001 : y;
+      const i = x | 0, j = y | 0, fx = x - i, fy = y - j, k = j * GW + i;
+      return (A[k] * (1 - fx) + A[k + 1] * fx) * (1 - fy) + (A[k + GW] * (1 - fx) + A[k + GW + 1] * fx) * fy;
+    };
+    // a few invisible stirrers wander slowly: half spin eddies (turning one way, then the other), half push little jets
+    const STIR = Array.from({ length: LITE ? 3 : 5 }, (_, i) => ({ Px: 70 + 60 * rnd(), Py: 55 + 50 * rnd(), ph: rnd() * 6.28, R: 80 + 70 * rnd(),
+      A: 26 + 18 * rnd(), Ps: 30 + 30 * rnd(), vortex: i % 2 === 0 }));
+    let ptr = null;                                                 // the pointer: position and velocity, css px
     if (CHROME && !reduce) {
-      host.style.touchAction = 'pan-y pinch-zoom';           // a sideways finger drags the bands; up and down still scrolls the page
-      const at = e => { const r = cv.getBoundingClientRect(); cur = { x: e.clientX - r.left, y: e.clientY - r.top }; };
-      const off = () => { cur = was = null; };
+      host.style.touchAction = 'pan-y pinch-zoom';                 // a sideways finger stirs; up and down still scrolls the page
+      const at = e => {
+        const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, now = performance.now();
+        if (ptr && now - ptr.t < 150) { const d = Math.max(10, now - ptr.t) / 1000; ptr.vx = (x - ptr.x) / d; ptr.vy = (y - ptr.y) / d; }
+        else ptr = { vx: 0, vy: 0 };
+        Object.assign(ptr, { x, y, t: now, live: 1 });
+      };
+      const off = () => { ptr = null; };
       host.addEventListener('pointermove', at, { passive: true }); host.addEventListener('pointerdown', e => { off(); at(e); }, { passive: true });
       host.addEventListener('pointerleave', off); host.addEventListener('pointercancel', off);
       host.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') off(); });
     }
-    function wakeStep(dt, oy) {
-      if (cur && was) {
-        const dx = cur.x - was.x, dy = cur.y - was.y, m = Math.hypot(dx, dy);
-        if (m > 0 && m < 500) {
-          const ux = dx / m, uy = dy / m; let s = SP - carry;
-          for (; s <= m; s += SP) splats.push({ x: was.x + ux * s, y: was.y + uy * s, vx: ux * SP * GAIN, vy: uy * SP * GAIN });
-          carry = m - (s - SP);
+    function fluidStep(dt, t) {
+      if (!GW || dt <= 0) return;
+      const c = CELL;
+      // forces: stirrers, then the pointer
+      for (const s of STIR) {
+        const sx = W * (.5 + .46 * Math.sin(6.283 * t / s.Px + s.ph)), sy = H * (.5 + .44 * Math.sin(6.283 * t / s.Py + 1.7 * s.ph));
+        const R = s.R, i0 = Math.max(0, ((sx - 2 * R) / c) | 0), i1 = Math.min(GW - 1, ((sx + 2 * R) / c) | 0);
+        const j0 = Math.max(0, ((sy - 2 * R) / c) | 0), j1 = Math.min(GH - 1, ((sy + 2 * R) / c) | 0);
+        const turn = Math.sin(6.283 * t / s.Ps + s.ph), dir = 6.283 * t / (s.Ps * 1.7) + s.ph, jx = Math.cos(dir), jy = Math.sin(dir);
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          const dx = i * c - sx, dy = j * c - sy, w = Math.exp(-(dx * dx + dy * dy) / (R * R)) * s.A * dt, k = j * GW + i;
+          if (s.vortex) { Uv[k] += -dy / R * w * turn * 2; Vv[k] += dx / R * w * turn * 2; } else { Uv[k] += jx * w; Vv[k] += jy * w; }
         }
       }
-      was = cur && { x: cur.x, y: cur.y };
-      const f = Math.exp(-dt / RELAX);
-      for (const p of splats) { p.vx *= f; p.vy *= f; }
-      splats = splats.filter(p => Math.abs(p.vx) + Math.abs(p.vy) > .03);
-      while (splats.length > NT) {                            // too many: merge the two oldest, which sit next to each other on the path
-        const a = splats[0], b = splats[1], wa = Math.hypot(a.vx, a.vy), wb = Math.hypot(b.vx, b.vy), w = wa + wb || 1;
-        splats.splice(0, 2, { x: (a.x * wa + b.x * wb) / w, y: (a.y * wa + b.y * wb) / w, vx: a.vx + b.vx, vy: a.vy + b.vy });
+      if (ptr && performance.now() - ptr.t < 120) {                 // drag the fluid towards the pointer's velocity, near it
+        const R = 46, vx = Math.max(-900, Math.min(900, ptr.vx)), vy = Math.max(-900, Math.min(900, ptr.vy));
+        const i0 = Math.max(0, ((ptr.x - 2 * R) / c) | 0), i1 = Math.min(GW - 1, ((ptr.x + 2 * R) / c) | 0);
+        const j0 = Math.max(0, ((ptr.y - 2 * R) / c) | 0), j1 = Math.min(GH - 1, ((ptr.y + 2 * R) / c) | 0);
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          const dx = i * c - ptr.x, dy = j * c - ptr.y, w = .45 * Math.exp(-(dx * dx + dy * dy) / (R * R)), k = j * GW + i;
+          Uv[k] += (vx * .5 - Uv[k]) * w; Vv[k] += (vy * .5 - Vv[k]) * w;
+        }
       }
-      wake.fill(0);
-      splats.forEach((p, i) => { wake[i * 4] = p.x; wake[i * 4 + 1] = p.y + oy; wake[i * 4 + 2] = p.vx; wake[i * 4 + 3] = p.vy; });
-      gl.uniform4fv(uW, wake);
+      // vorticity confinement: feeds the small eddies back, so the flow stays curly rather than smearing out
+      for (let j = 1; j < GH - 1; j++) for (let i = 1; i < GW - 1; i++) { const k = j * GW + i; Wc[k] = ((Vv[k + 1] - Vv[k - 1]) - (Uv[k + GW] - Uv[k - GW])) / (2 * c); }
+      for (let j = 2; j < GH - 2; j++) for (let i = 2; i < GW - 2; i++) {
+        const k = j * GW + i, nx = (Math.abs(Wc[k + 1]) - Math.abs(Wc[k - 1])) / 2, ny = (Math.abs(Wc[k + GW]) - Math.abs(Wc[k - GW])) / 2, m = Math.hypot(nx, ny) + 1e-5;
+        Uv[k] += VORT * c * (ny / m) * Wc[k] * dt; Vv[k] -= VORT * c * (nx / m) * Wc[k] * dt;
+      }
+      // self-advection and damping
+      const damp = Math.exp(-dt / DAMP);
+      for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
+        const k = j * GW + i, x = i - Uv[k] * dt / c, y = j - Vv[k] * dt / c;
+        U2[k] = samp(Uv, x, y) * damp; V2[k] = samp(Vv, x, y) * damp;
+      }
+      [Uv, U2] = [U2, Uv]; [Vv, V2] = [V2, Vv];
+      // pressure projection (open edges: the fluid can come and go through the frame)
+      for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
+        const k = j * GW + i;
+        Dv[k] = ((i < GW - 1 ? Uv[k + 1] : 0) - (i > 0 ? Uv[k - 1] : 0) + (j < GH - 1 ? Vv[k + GW] : 0) - (j > 0 ? Vv[k - GW] : 0)) * c / 2;
+      }
+      Pr.fill(0);
+      for (let it = 0; it < JAC; it++) for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
+        const k = j * GW + i;
+        Pr[k] = ((i > 0 ? Pr[k - 1] : 0) + (i < GW - 1 ? Pr[k + 1] : 0) + (j > 0 ? Pr[k - GW] : 0) + (j < GH - 1 ? Pr[k + GW] : 0) - Dv[k]) / 4;
+      }
+      for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
+        const k = j * GW + i;
+        Uv[k] -= ((i < GW - 1 ? Pr[k + 1] : 0) - (i > 0 ? Pr[k - 1] : 0)) / (2 * c);
+        Vv[k] -= ((j < GH - 1 ? Pr[k + GW] : 0) - (j > 0 ? Pr[k - GW] : 0)) / (2 * c);
+      }
+      if (AM) for (let k = 0, n = GW * GH; k < n; k++) { Uv[k] *= AM[k]; Vv[k] *= AM[k]; }
+      // carry the map with the flow, and let it relax back
+      const rel = Math.exp(-dt / RELAX);
+      for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
+        const k = j * GW + i, u = Uv[k] * dt, v = Vv[k] * dt, x = i - u / c, y = j - v / c;
+        Dx2[k] = Math.max(-500, Math.min(500, (samp(Dx, x, y) - u) * rel)); Dy2[k] = Math.max(-500, Math.min(500, (samp(Dy, x, y) - v) * rel));
+      }
+      if (AM) for (let k = 0, n = GW * GH; k < n; k++) { Dx2[k] *= AM[k]; Dy2[k] *= AM[k]; }
+      [Dx, Dx2] = [Dx2, Dx]; [Dy, Dy2] = [Dy2, Dy];
+      for (let k = 0, n = GW * GH; k < n; k++) {
+        const a = Math.round(Dx[k] * 64) + 32768, b = Math.round(Dy[k] * 64) + 32768;
+        TB[k * 4] = a >> 8; TB[k * 4 + 1] = a & 255; TB[k * 4 + 2] = b >> 8; TB[k * 4 + 3] = b & 255;
+      }
+      gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, GW, GH, 0, gl.RGBA, gl.UNSIGNED_BYTE, TB);
     }
 
     // ---------------- loop ----------------
@@ -250,7 +346,11 @@ void main(){
       const t = (now - t0) / 1000 * SPEED + 40, dt = prev ? Math.min(.1, (now - prev) / 1000) : 0;
       if (prev) step(dt * SPEED, t); prev = now;
       const oy = scroll ? cv.getBoundingClientRect().top - host.getBoundingClientRect().top : 0;
-      if (CHROME) wakeStep(dt, oy);
+      if (CHROME) fluidStep(dt * SPEED, t);
+      if (anchor) for (const b of bubbles) {                       // bubbles keep clear of the logo's hole
+        const dx = b.x - anchor.x, dy = b.y - anchor.y, d = Math.hypot(dx, dy) || 1, m = anchor.r + b.r + 36;
+        if (d < m) { const f = (m - d) * Math.min(1, dt * SPEED * 1.5); b.x += dx / d * f; b.y += dy / d * f; }
+      }
       gl.uniform2f(uOFF, 0, oy); upload(t, oy); gl.uniform1f(uT, t);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3); cv.classList.add('ready');
     }
@@ -260,6 +360,7 @@ void main(){
       if (now - last < 33) return; last = now; frame(now);
     }
     resize(); frame(performance.now());
+    if (logo && !logo.complete) logo.addEventListener('load', () => { resize(); frame(performance.now()); });
     new ResizeObserver(() => { resize(); if (reduce) frame(performance.now()); }).observe(host);
     if (reduce) {                                                                   // still, but the field follows the page
       if (scroll) { let q = 0; addEventListener('scroll', () => { if (!q) q = requestAnimationFrame(() => { q = 0; frame(performance.now()); }); }, { passive: true }); }

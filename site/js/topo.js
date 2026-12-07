@@ -14,7 +14,8 @@
   'use strict';
   const F = window.TOPO_FIELD, panels = document.querySelectorAll('.topo');
   if (!F || !panels.length) return;
-  const BLUE = '#3f5fd6', TAU = Math.PI * 2;
+  const MONO = document.documentElement.getAttribute('data-palette') === 'mono';
+  const BLUE = MONO ? '#9a968c' : '#3f5fd6', TAU = Math.PI * 2;   // black and white: the halftone goes grey
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---- field: 8-bit samples, x spans the box, y periodic --------------------------------------

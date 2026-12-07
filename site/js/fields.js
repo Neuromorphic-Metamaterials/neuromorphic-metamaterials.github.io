@@ -36,7 +36,11 @@
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const INK = '#070707', INK_RGB = [7, 7, 7];
-  const PAPER = [214, 208, 192], CYAN = [128, 176, 232], AMBER = [236, 178, 70];
+  // palette: data-palette="mono" on <html> turns every simulation black and white, except the KAN classifier,
+  // which keeps its two colours because it is showing two classes
+  const MONO = document.documentElement.getAttribute('data-palette') === 'mono';
+  const CYAN0 = [128, 176, 232], AMBER0 = [236, 178, 70];
+  const PAPER = [214, 208, 192], CYAN = MONO ? [150, 147, 140] : CYAN0, AMBER = MONO ? [242, 238, 228] : AMBER0;
   const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -136,7 +140,7 @@
     // light diffuses through junctions and decays slowly, so lasing modes spill far beyond the pump.
     const LOSS = .1, G0 = .5, ISAT = .13, COUPLE = 1.2, SPONT = .003, DT = .06, IREF = 1.1, XLOSS = .09;
     const MAXP = 750, SPEED = 4.2, TAIL = 34;
-    const WARM = [246, 204, 130], CORE = [255, 246, 226];
+    const WARM = MONO ? [236, 232, 222] : [246, 204, 130], CORE = MONO ? [255, 255, 255] : [255, 246, 226];
     let s, px, py, edges, elen, inc, nbr, I, Pn, S, phase, omega, spots, trail, t, cell, gw, gh, pump, off, offCtx, img, packets;
     // drawing mode: ink strokes pump the network and a small classifier reads them
     let ink = [], inkA = 0, drawing = false, upAt = -9, probs = null, frameN = 0;
@@ -446,7 +450,7 @@
     };
     return {
       name: 'kolmogorov-arnold', look: { bloom: .7, persist: .5 },
-      caption: 'Every connection is a different nonlinear device curve. Move the pointer to reshape the curves near it and drive the nodes. Gold flashes are perturbative learning updates.',
+      caption: 'Every connection is a different nonlinear device curve. Move the pointer to reshape the curves near it and drive the nodes. ' + (MONO ? 'Bright flashes' : 'Gold flashes') + ' are perturbative learning updates.',
       build() {
         t = 0; frame = 0; pulses = []; ptr = null;
         const nL = clamp(Math.round(W / 240), 4, 7), m = clamp(Math.round(H / 105), 4, 8);
@@ -725,7 +729,7 @@
         for (let v = 0; v < chh; v++) for (let u = 0; u < cw; u++) {
           let y = bias;
           for (let j = 0; j < NH; j++) y += lut2[j][Math.round((Math.tanh(colA[j][u] + rowB[j][v]) + 1) * 128)];
-          const p = 1 / (1 + Math.exp(-y)), dd = p - .5, c = dd > 0 ? AMBER : CYAN, k = (v * cw + u) * 4;
+          const p = 1 / (1 + Math.exp(-y)), dd = p - .5, c = dd > 0 ? AMBER0 : CYAN0, k = (v * cw + u) * 4;
           const edge = Math.max(0, 1 - Math.abs(dd) / .09) ** 2;
           d[k] = c[0] + (255 - c[0]) * edge * .6; d[k + 1] = c[1] + (255 - c[1]) * edge * .6; d[k + 2] = c[2] + (255 - c[2]) * edge * .6;
           d[k + 3] = 255 * (Math.min(1, Math.abs(dd) * 2.5) * .26 + edge * .5);
@@ -736,7 +740,7 @@
 
         // data
         for (const q of pts) {
-          const [x, y] = toPx(q.x0, q.x1), c = q.t ? AMBER : CYAN, wrong = (forward(q.x0, q.x1) > .5) !== (q.t === 1);
+          const [x, y] = toPx(q.x0, q.x1), c = q.t ? AMBER0 : CYAN0, wrong = (forward(q.x0, q.x1) > .5) !== (q.t === 1);
           ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 6.283);
           ctx.fillStyle = rgba(c, 1); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.stroke();
           if (q.age < 50 || wrong) {
@@ -764,8 +768,8 @@
           ctx.strokeStyle = col; ctx.lineWidth = 1.3; ctx.stroke();
         };
         for (let j = 0; j < NH; j++) {
-          for (let i = 0; i < NI; i++) glyph(e1(i, j), xg[i], yh(j), rgba(CYAN, .9));
-          glyph(e2(j), xg2, yh(j), rgba(AMBER, .9));
+          for (let i = 0; i < NI; i++) glyph(e1(i, j), xg[i], yh(j), rgba(CYAN0, .9));
+          glyph(e2(j), xg2, yh(j), rgba(AMBER0, .9));
         }
         const node = (x, y, f) => { ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 6.283); ctx.fillStyle = INK; ctx.fill(); ctx.strokeStyle = rgba(PAPER, .6); ctx.lineWidth = 1; ctx.stroke(); if (f) { ctx.fillStyle = rgba(PAPER, .8); ctx.fill(); } };
         for (let i = 0; i < NI; i++) node(xin, yin(i));

@@ -15,6 +15,9 @@
   // o4, with the maximum bleed about 10% lower
   const P = { bs: 5.0, bA: 1.1, bT: 1.3, bP: 4.5, gs: 1.0, gP: 3.5, r0: .76, sS: 7, sP: 3.6, mx: 2.1, mo: .55 };
   const LITE = document.documentElement.hasAttribute('data-lite');
+  if (document.documentElement.getAttribute('data-palette') === 'mono') {   // black and white: the hover's colour plates go grey
+    [['fx-fg', '#8f8b80'], ['fx-fb', '#5e5b55']].forEach(([id, c]) => { const e = document.getElementById(id); e && e.setAttribute('flood-color', c); });
+  }
   const LITE_LAYERS = 2, LITE_STEP = 200;     // dot layers, and milliseconds between updates, in lite mode
   const L = LITE ? LITE_LAYERS : 3, S = Math.sin, C = Math.cos, PI = Math.PI;
   if (LITE) {
