@@ -26,10 +26,16 @@
  * Once its distance field (data-field) has loaded, the disc itself is drawn here, live: the rim, the letters, and
  * chrome bands that drift, undulate and swirl, with the fluid running inside the disc as in a dish, so the pointer
  * stirs it too. The still picture stays as the fallback.
- * Sweeping the pointer through a hole, or the flow stretching one thin, splits it in two: the halves start as one
- * shape, neck apart as the bands flow into the gap, and drift away from each other.
+ * The disc's rim undulates and rides the fluid, and every few seconds a new line peels off it and drifts out
+ * across the ring to join the bands.
+ * On the home page the holes are a signed distance field the fluid carries (see "the holes as a fluid"): they
+ * move as soft bodies, stretch when dragged, pinch in two where they get thin, run together when they touch,
+ * and a fast stroke slices straight through one. Each has a thin skin, so cuts and merges read clearly.
+ * Elsewhere (data-scroll) the older bubbles are used: sweeping through one, or the flow stretching it thin,
+ * splits it in two.
  *
- * ~30 frames a second, paused off screen or in a hidden tab, one still frame under reduced motion.
+ * Full frame rate where the machine keeps up (half on light devices or if frames run long), paused off screen
+ * or in a hidden tab, one still frame under reduced motion.
  * Without WebGL the host gets class "nogl".
  */
 (() => {
@@ -44,6 +50,7 @@
 precision highp float;
 uniform vec2 S, OFF, SD; uniform float t, k, P, LW, JAG, VAR, BRK, RINGS, BUB, GRAIN, BIG, N1S, N2S, CHR, SC, FLOW; uniform vec4 B[${MAXB}]; uniform vec3 tone; uniform sampler2D DT; uniform vec2 GS; uniform float CELL;
 uniform vec4 LG; uniform sampler2D LT; uniform float LON;
+uniform sampler2D PT; uniform vec2 PS; uniform float PH, LSON;
 vec2 h2(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return -1. + 2. * fract(sin(p) * 43758.5453); }
 float gn(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
   return mix(mix(dot(h2(i), f), dot(h2(i + vec2(1, 0)), f - vec2(1, 0)), u.x), mix(dot(h2(i + vec2(0, 1)), f - vec2(0, 1)), dot(h2(i + vec2(1, 1)), f - vec2(1, 1)), u.x), u.y); }
@@ -73,14 +80,21 @@ vec2 dec(vec2 ij){                                                           // 
   vec4 c = floor(texture2D(DT, (clamp(ij, vec2(0.), GS - 1.) + .5) / GS) * 255. + .5);
   return (vec2(c.r * 256. + c.g, c.b * 256. + c.a) - 32768.) / 64.;
 }
+float decp(vec2 ij){                                                         // one node of the holes' distance field, px
+  vec4 c = floor(texture2D(PT, (clamp(ij, vec2(0.), PS - 1.) + .5) / PS) * 255. + .5);
+  return (c.r * 256. + c.g - 32768.) / 64.;
+}
+float phis(vec2 px){ vec2 g = px / PH, i = floor(g), f = g - i;
+  return mix(mix(decp(i), decp(i + vec2(1., 0.)), f.x), mix(decp(i + vec2(0., 1.)), decp(i + vec2(1., 1.)), f.x), f.y); }
 float lf(vec2 q){                                                            // the letters' signed distance, source px (+ outside)
   vec3 f = texture2D(LT, q / 1500. + .5).rgb; float fine = f.g * 16. - 8.;
   return mix(fine, f.r * 400. - 40., smoothstep(4.5, 7.5, abs(fine)));       // blend, so there is no seam where they meet
 }
 vec4 logo(vec2 p0, vec2 D){                                                    // the nm disc, live (source px: disc radius 700)
   float kk = 700. / LG.z, px1 = k / kk;                                        // source px per css px; device px per source px
-  vec2 q = (p0 - LG.xy) * kk;
-  float dk = lf(q), drim = 700. - length(q) + 1.4 * gn(q / 4.);
+  vec2 q = (p0 - LG.xy) * kk, nq = q / max(length(q), 1.);
+  float wob = 15. * gn(nq * 2.2 + vec2(.06 * t, -.05 * t) + SD * .1) + 7. * gn(nq * 5.3 - vec2(.11 * t, .08 * t));   // the rim undulates
+  float dk = lf(q), drim = 700. - length(q + D * kk) + 1.4 * gn(q / 4.) + wob;                                        // and rides the fluid
   vec2 qd = q + D * kk * smoothstep(0., 30., dk);                              // the bands ride the fluid, held still beside the letters
   float dkd = lf(qd), dall = min(700. - length(qd), dkd);
   float a = .1 * t, sw = .14 * sin(.15 * t + length(qd) / 120.);
@@ -106,8 +120,9 @@ vec4 chrome(vec2 px){
     D = mix(mix(dec(i), dec(i + vec2(1., 0.)), f.x), mix(dec(i + vec2(0., 1.)), dec(i + vec2(1., 1.)), f.x), f.y);
     px += D;
   }
-  if (LON > .5 && length(p0 - LG.xy) < LG.z + 3.) return logo(p0, D);
-  float d = 1e5;                                                               // distance to the nearest bubble, blended where they meet
+  if (LON > .5 && length(p0 - LG.xy) < LG.z + 8.) return logo(p0, D);
+  float d = LSON > .5 ? phis(p0) + 1.6 * gn(p0 / 34. + vec2(.05 * t, -.04 * t) + SD) : 1e5;   // the holes the fluid carries
+  float dh = d;
   for (int i = 0; i < ${MAXB}; i++) { vec4 b = B[i]; if (b.w < .5) continue;
     d = smin(d, length(px - b.xy) - b.z - (b.w > 999. ? (b.w - 1000.) * gn(px / 45. + vec2(.05 * t, -.04 * t) + 3. + SD) : max(b.z, 0.) * .22 * gn(px / 38. + b.w)), 26.); }
   float a = .07 * t + SD.x, s1 = 44. * SC;
@@ -121,6 +136,21 @@ vec4 chrome(vec2 px){
   float fw = (abs(cos(ph)) * .28 / SC + .03) / k;
 #endif
   float al = clamp(band / max(fw, 1e-4) + .5, 0., 1.) * clamp(d * k + .5, 0., 1.);
+  if (LON > .5) {
+    vec2 rp = p0 + D * .7 - LG.xy; float rr = length(rp); vec2 nr = rp / max(rr, 1.);
+    float span = max(B[0].z - LG.z - 8., 6.);
+    for (int m = 0; m < 2; m++) {
+      float s = fract(t / 19. + float(m) * .5 + SD.y * .013);
+      float rad = LG.z + 8. + s * span + 3. * gn(nr * 3. + vec2(.1 * t, float(m) * 7.)), w = 1.15 * (1. - .35 * s);
+      float a2 = clamp((w - abs(rr - rad)) * k + .5, 0., 1.) * smoothstep(0., .15, s) * (1. - smoothstep(.75, 1., s));
+      a2 *= step(-.75 + .95 * s, gn(nr * 2.5 + float(m) * 13. + .02 * t));   // it breaks into arcs as it goes
+      al = max(al, a2);
+    }
+  }
+  if (LSON > .5) {                                                             // each hole's thin skin: a cut shows as a line, a merge as skins joining
+    float sk = clamp((dh - .6) * k + .5, 0., 1.) * clamp((2.9 - dh) * k + .5, 0., 1.) * step(dh, d + 1.5);
+    al = max(al, sk);
+  }
   return vec4(tone * al, al);
 }
 void main(){
@@ -146,7 +176,7 @@ void main(){
     const C = { P: num('p', 30), LW: num('lw', 8.5), JAG: num('jag', .9), VAR: num('var', .42), BRK: num('brk', -1.8), RINGS: num('rings', 0),
                 BUB: num('bub', 1), GRAIN: num('grain', .33), BIG: num('big', 2.4), N1S: num('n1s', 44), N2S: num('n2s', 10),
                 CHR: 'chrome' in ds ? 1 : 0, SC: num('sc', 1), FLOW: num('flow', 2.2) };
-    const CHROME = C.CHR > 0;
+    const CHROME = C.CHR > 0, LS = CHROME && !scroll;               // LS: the holes are a field the fluid carries
     const DENS = num('dens', 120000), RS = num('r', .15);
     const gl = cv.getContext('webgl', { antialias: false });
     if (!gl) { host.classList.add('nogl'); return; }
@@ -180,7 +210,15 @@ void main(){
       const rl = a.width / 2, r = rl + Math.max(16, a.width * .075);
       anchor = { x: a.left + rl - c.left, y: a.top + a.height / 2 - c.top, r, rl, wob: Math.min(.06 * r, (r - rl - 6) / .7) };
     }
-    const EV = { born: 0, merged: 0, collapsed: 0 }; cv.tissue = { events: EV, count: () => bubbles.length, list: () => bubbles.map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.r), b.st]) };
+    const EV = { born: 0, merged: 0, collapsed: 0 }; cv.tissue = { events: EV, count: () => bubbles.length, list: () => bubbles.map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.r), b.st]),
+      holes: () => {                                               // for testing: the holes on the level-set grid, [x, y, area px^2]
+        if (!PW) return []; const lab = new Int32Array(PW * PHn), out = [];
+        for (let k0 = 0; k0 < PW * PHn; k0++) { if (PHI[k0] >= 0 || lab[k0]) continue; const st = [k0]; lab[k0] = out.length + 1; let n = 0, sx = 0, sy = 0;
+          while (st.length) { const k = st.pop(), i = k % PW, j = (k / PW) | 0; n++; sx += i; sy += j;
+            for (const q of [i > 0 ? k - 1 : -1, i < PW - 1 ? k + 1 : -1, j > 0 ? k - PW : -1, j < PHn - 1 ? k + PW : -1]) if (q >= 0 && PHI[q] < 0 && !lab[q]) { lab[q] = out.length + 1; st.push(q); } }
+          out.push([Math.round(sx / n * HP), Math.round(sy / n * HP), n * HP * HP]); }
+        return out;
+      }, fps: () => cap ? 30 : 60, phi: (x, y) => PW ? sp(PHI, x / HP, y / HP) : null };
     const affinity = (a, b) => { const x = Math.sin(a.id * 12.9898 + b.id * 78.233) * 43758.5453; return x - Math.floor(x); };
     // slow stream function: a few broad modes, so the drift is smooth and swirling, never compressive
     const MODES = [[1 / 700, 1 / 900, .035, 0], [-1 / 1100, 1 / 600, .028, 1.7], [1 / 500, -1 / 1300, .05, 3.9]];
@@ -210,7 +248,8 @@ void main(){
       gl.uniform2f(U('S'), cv.width, cv.height); gl.uniform1f(U('k'), k);
       R0 = Math.max(48, Math.min(W, H) * RS);
       measure(); if (CHROME) fluidSize();
-      if (w0 && s0) bubbles.forEach(b => { b.x *= W / w0; b.y *= SH / s0; });
+      if (LS) { if (W !== w0 || SH !== s0) lsSize(); }
+      else if (w0 && s0) bubbles.forEach(b => { b.x *= W / w0; b.y *= SH / s0; });
       else { for (let i = 0; i < target(); i++) spawn(true); }
     }
     function step(dt, t) {
@@ -299,7 +338,7 @@ void main(){
         AM = F();
         for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
           const d = Math.hypot(i * CELL - anchor.x, j * CELL - anchor.y), e = Math.min(1, Math.max(0, (d - anchor.r - 6) / 36));
-          AM[j * GW + i] = d < anchor.rl - 6 ? 1 : e * e * (3 - 2 * e);   // free inside the disc, still in the ring, then free again
+          AM[j * GW + i] = d < anchor.rl + 2 ? 1 : .4 + .6 * e * e * (3 - 2 * e);   // free inside the disc, half held in the ring, then free again
         }
       }
       gl.uniform2f(U('GS'), GW, GH); gl.uniform1f(U('CELL'), CELL);
@@ -312,7 +351,7 @@ void main(){
     // a few invisible stirrers wander slowly: half spin eddies (turning one way, then the other), half push little jets
     const STIR = Array.from({ length: LITE ? 3 : 5 }, (_, i) => ({ Px: 70 + 60 * rnd(), Py: 55 + 50 * rnd(), ph: rnd() * 6.28, R: 80 + 70 * rnd(),
       A: 26 + 18 * rnd(), Ps: 30 + 30 * rnd(), vortex: i % 2 === 0 }));
-    let ptr = null;                                                 // the pointer: position and velocity, css px
+    let ptr = null, trail = [];                                     // the pointer: position and velocity, css px; its recent path
     if (CHROME && !reduce) {
       host.style.touchAction = 'pan-y pinch-zoom';                 // a sideways finger stirs; up and down still scrolls the page
       const at = e => {
@@ -320,6 +359,9 @@ void main(){
         if (ptr && now - ptr.t < 150) { const d = Math.max(10, now - ptr.t) / 1000; ptr.vx = (x - ptr.x) / d; ptr.vy = (y - ptr.y) / d; }
         else ptr = { vx: 0, vy: 0 };
         Object.assign(ptr, { x, y, t: now, live: 1 });
+        const evs = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];   // every sample, not one a frame
+        for (const ce of evs) trail.push({ x: ce.clientX - r.left, y: ce.clientY - r.top, t: ce.timeStamp || now });
+        if (trail.length > 96) trail.splice(0, trail.length - 96);
       };
       const off = () => { ptr = null; };
       host.addEventListener('pointermove', at, { passive: true }); host.addEventListener('pointerdown', e => { off(); at(e); }, { passive: true });
@@ -383,14 +425,25 @@ void main(){
         }
       }
       if (ptr && performance.now() - ptr.t < 120) {                 // drag the fluid towards the pointer's velocity, near it
-        const R = 46, vx = Math.max(-900, Math.min(900, ptr.vx)), vy = Math.max(-900, Math.min(900, ptr.vy));
+        const sp0 = Math.hypot(ptr.vx, ptr.vy), blade = LS && sp0 > 240 ? Math.max(.12, 240 / sp0) ** 1.5 : 1;   // a fast stroke slices more than it drags
+        const R = LS ? 54 : 46, vx = Math.max(-900, Math.min(900, ptr.vx)), vy = Math.max(-900, Math.min(900, ptr.vy)), g = LS ? .8 : .5, wk = (LS ? .55 : .45) * blade;
         const i0 = Math.max(0, ((ptr.x - 2 * R) / c) | 0), i1 = Math.min(GW - 1, ((ptr.x + 2 * R) / c) | 0);
         const j0 = Math.max(0, ((ptr.y - 2 * R) / c) | 0), j1 = Math.min(GH - 1, ((ptr.y + 2 * R) / c) | 0);
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-          const dx = i * c - ptr.x, dy = j * c - ptr.y, w = .45 * Math.exp(-(dx * dx + dy * dy) / (R * R)), k = j * GW + i;
-          Uv[k] += (vx * .5 - Uv[k]) * w; Vv[k] += (vy * .5 - Vv[k]) * w;
+          const dx = i * c - ptr.x, dy = j * c - ptr.y, w = wk * Math.exp(-(dx * dx + dy * dy) / (R * R)), k = j * GW + i;
+          Uv[k] += (vx * g - Uv[k]) * w; Vv[k] += (vy * g - Vv[k]) * w;
         }
       }
+      if (!LS && cut && (cut.t -= dt) > 0) {                        // the two sides of a cut draw apart
+        const R = 60, i0 = Math.max(0, ((Math.min(cut.ax, cut.ax + cut.sx) - R) / c) | 0), i1 = Math.min(GW - 1, Math.ceil((Math.max(cut.ax, cut.ax + cut.sx) + R) / c));
+        const j0 = Math.max(0, ((Math.min(cut.ay, cut.ay + cut.sy) - R) / c) | 0), j1 = Math.min(GH - 1, Math.ceil((Math.max(cut.ay, cut.ay + cut.sy) + R) / c));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          const x = i * c - cut.ax, y = j * c - cut.ay, u = Math.max(0, Math.min(1, (x * cut.sx + y * cut.sy) / (cut.L * cut.L)));
+          const ex = x - cut.sx * u, ey = y - cut.sy * u, dd = Math.hypot(ex, ey), side = ex * cut.nx + ey * cut.ny > 0 ? 1 : -1;
+          const w = 560 * Math.exp(-dd * dd / (R * R / 2)) * dt, k = j * GW + i;
+          Uv[k] += side * cut.nx * w; Vv[k] += side * cut.ny * w;
+        }
+      } else cut = null;
       // vorticity confinement: feeds the small eddies back, so the flow stays curly rather than smearing out
       for (let j = 1; j < GH - 1; j++) for (let i = 1; i < GW - 1; i++) { const k = j * GW + i; Wc[k] = ((Vv[k + 1] - Vv[k - 1]) - (Uv[k + GW] - Uv[k - GW])) / (2 * c); }
       for (let j = 2; j < GH - 2; j++) for (let i = 2; i < GW - 2; i++) {
@@ -427,6 +480,13 @@ void main(){
         Dx2[k] = Math.max(-500, Math.min(500, (samp(Dx, x, y) - u) * rel)); Dy2[k] = Math.max(-500, Math.min(500, (samp(Dy, x, y) - v) * rel));
       }
       if (AM) for (let k = 0, n = GW * GH; k < n; k++) { Dx2[k] *= AM[k]; Dy2[k] *= AM[k]; }
+      if (LS) {                                                     // diffuse fine shear out of the map: swirls, not shreds
+        const sm = Math.min(.2, 6 * dt); Dx.set(Dx2); Dy.set(Dy2);
+        for (let j = 1; j < GH - 1; j++) for (let i = 1; i < GW - 1; i++) { const k = j * GW + i;
+          Dx[k] = Dx2[k] + sm * (Dx2[k - 1] + Dx2[k + 1] + Dx2[k - GW] + Dx2[k + GW] - 4 * Dx2[k]);
+          Dy[k] = Dy2[k] + sm * (Dy2[k - 1] + Dy2[k + 1] + Dy2[k - GW] + Dy2[k + GW] - 4 * Dy2[k]); }
+        for (let k = 0, n = GW * GH; k < n; k++) { Dx2[k] = Math.max(-160, Math.min(160, Dx[k])); Dy2[k] = Math.max(-160, Math.min(160, Dy[k])); }
+      }
       [Dx, Dx2] = [Dx2, Dx]; [Dy, Dy2] = [Dy2, Dy];
       for (let k = 0, n = GW * GH; k < n; k++) {
         const a = Math.round(Dx[k] * 64) + 32768, b = Math.round(Dy[k] * 64) + 32768;
@@ -435,13 +495,189 @@ void main(){
       gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, GW, GH, 0, gl.RGBA, gl.UNSIGNED_BYTE, TB);
     }
 
+    // ---------------- the holes as a fluid (chrome look, full-height canvas) ----------------
+    // A signed distance field on an 8 px grid (negative inside a hole). Each frame the fluid carries it, a gentle
+    // curvature flow (surface tension) rounds the holes off, and it is rebuilt as a true distance from its zero line.
+    // So holes stretch when the flow pulls them, pinch in two where they get thin, and run together when they touch;
+    // small ones slowly shrink away and new ones are blown in where there is room. A fast sweep of the pointer
+    // cuts straight through a hole.
+    const HP = LITE ? 12 : 8, MC = 34;                              // cell, px; surface tension, px^2/s
+    let PW = 0, PHn = 0, PHI, PHI2, SB, SB2, OX, OY, D2, PB, SU, SV, seeds = [], areaT = 0, cut = null, blades = [], US = null, VS2 = null, UT = null;
+    const ptex = LS ? gl.createTexture() : null;
+    if (LS) {
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, ptex);
+      for (const [k2, v2] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
+        gl.texParameteri(gl.TEXTURE_2D, k2, v2);
+      gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U('PT'), 2); gl.uniform1f(U('PH'), HP); gl.uniform1f(U('LSON'), 1);
+    }
+    const sp = (A, x, y) => {                                       // bilinear, in level-set cells
+      x = x < 0 ? 0 : x > PW - 1.001 ? PW - 1.001 : x; y = y < 0 ? 0 : y > PHn - 1.001 ? PHn - 1.001 : y;
+      const i = x | 0, j = y | 0, fx = x - i, fy = y - j, k = j * PW + i;
+      return (A[k] * (1 - fx) + A[k + 1] * fx) * (1 - fy) + (A[k + PW] * (1 - fx) + A[k + PW + 1] * fx) * fy;
+    };
+    function stamp(x, y, r) {
+      const R = r + 3 * HP, i0 = Math.max(0, ((x - R) / HP) | 0), i1 = Math.min(PW - 1, Math.ceil((x + R) / HP)), j0 = Math.max(0, ((y - R) / HP) | 0), j1 = Math.min(PHn - 1, Math.ceil((y + R) / HP));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * PW + i, v = Math.hypot(i * HP - x, j * HP - y) - r; if (v < PHI[k]) PHI[k] = v; }
+    }
+    const roomAt = (x, y, r) => sp(PHI, x / HP, y / HP) > r * 1.25 + 34 && (!anchor || Math.hypot(anchor.x - x, anchor.y - y) > anchor.r + r + 60);
+    function lsSize() {
+      PW = Math.ceil(W / HP) + 3; PHn = Math.ceil(H / HP) + 3; const n = PW * PHn, F = () => new Float32Array(n);
+      PHI = F(); PHI2 = F(); SB = F(); SB2 = F(); OX = F(); OY = F(); D2 = F(); SU = F(); SV = F(); PB = new Uint8Array(n * 4);
+      PHI.fill(400); seeds = [];
+      const want = target();
+      for (let tries = 0, made = 0; made < want && tries < 400; tries++) {
+        const r = R0 * (.55 + rnd() * .85), x = rnd() * W, y = rnd() * H;
+        if (roomAt(x, y, r)) { stamp(x, y, r); made++; }
+      }
+      areaT = want * Math.PI * (.8 * R0) ** 2;
+      gl.uniform2f(U('PS'), PW, PHn);
+      lsUpload();
+    }
+    function reinit() {                                             // rebuild PHI as the distance to its own zero line
+      const n = PW * PHn, INF = 1e12;
+      for (let k = 0; k < n; k++) { D2[k] = INF; OX[k] = 0; OY[k] = 0; }
+      const seedAt = (k, ox, oy) => { const d = ox * ox + oy * oy; if (d < D2[k]) { D2[k] = d; OX[k] = ox; OY[k] = oy; } };
+      for (let j = 0; j < PHn; j++) for (let i = 0; i < PW; i++) {
+        const k = j * PW + i, a = PHI[k];
+        if (i < PW - 1) { const b = PHI[k + 1]; if ((a < 0) !== (b < 0)) { const f = a / (a - b); seedAt(k, f * HP, 0); seedAt(k + 1, -(1 - f) * HP, 0); } }
+        if (j < PHn - 1) { const b = PHI[k + PW]; if ((a < 0) !== (b < 0)) { const f = a / (a - b); seedAt(k, 0, f * HP); seedAt(k + PW, 0, -(1 - f) * HP); } }
+      }
+      const pull = (k, kn, dx, dy) => { if (D2[kn] >= INF) return; const ox = OX[kn] + dx, oy = OY[kn] + dy, d = ox * ox + oy * oy; if (d < D2[k]) { D2[k] = d; OX[k] = ox; OY[k] = oy; } };
+      for (let j = 0; j < PHn; j++) {
+        for (let i = 0; i < PW; i++) { const k = j * PW + i;
+          if (i > 0) pull(k, k - 1, -HP, 0);
+          if (j > 0) { pull(k, k - PW, 0, -HP); if (i > 0) pull(k, k - PW - 1, -HP, -HP); if (i < PW - 1) pull(k, k - PW + 1, HP, -HP); } }
+        for (let i = PW - 2; i >= 0; i--) pull(j * PW + i, j * PW + i + 1, HP, 0);
+      }
+      for (let j = PHn - 1; j >= 0; j--) {
+        for (let i = PW - 1; i >= 0; i--) { const k = j * PW + i;
+          if (i < PW - 1) pull(k, k + 1, HP, 0);
+          if (j < PHn - 1) { pull(k, k + PW, 0, HP); if (i < PW - 1) pull(k, k + PW + 1, HP, HP); if (i > 0) pull(k, k + PW - 1, -HP, HP); } }
+        for (let i = 1; i < PW; i++) pull(j * PW + i, j * PW + i - 1, -HP, 0);
+      }
+      for (let k = 0; k < n; k++) { const d = D2[k] >= INF ? 400 : Math.min(400, Math.sqrt(D2[k])); PHI[k] = PHI[k] < 0 ? -d : d; }
+    }
+    function lsUpload() {
+      // what is drawn is a little blurred, so where the rings of two holes meet they round off rather than crease
+      const blur = (A, B, dx) => {
+        for (let j = 0; j < PHn; j++) for (let i = 0; i < PW; i++) {
+          const k = j * PW + i, s1 = dx ? (i > 0 ? k - 1 : k) : (j > 0 ? k - PW : k), s2 = dx ? (i > 1 ? k - 2 : s1) : (j > 1 ? k - 2 * PW : s1);
+          const t1 = dx ? (i < PW - 1 ? k + 1 : k) : (j < PHn - 1 ? k + PW : k), t2 = dx ? (i < PW - 2 ? k + 2 : t1) : (j < PHn - 2 ? k + 2 * PW : t1);
+          B[k] = (A[s2] + 4 * A[s1] + 6 * A[k] + 4 * A[t1] + A[t2]) / 16;
+        }
+      };
+      blur(PHI, SB2, 1); blur(SB2, SB, 0);
+      for (let k = 0, n = PW * PHn; k < n; k++) { const a = Math.max(0, Math.min(65535, Math.round(SB[k] * 64) + 32768)); PB[k * 4] = a >> 8; PB[k * 4 + 1] = a & 255; }
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, ptex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, PW, PHn, 0, gl.RGBA, gl.UNSIGNED_BYTE, PB);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    const holeArea = () => { let a = 0; for (let k = 0, n = PW * PHn; k < n; k++) { const f = .5 - PHI[k] / HP; a += f <= 0 ? 0 : f >= 1 ? 1 : f; } return a * HP * HP; };
+    function smoothFlow() {                                         // the flow averaged over ~a hole's size: holes move as soft bodies, not dye
+      const n = GW * GH; if (!US || US.length !== n) { US = new Float32Array(n); VS2 = new Float32Array(n); UT = new Float32Array(n); }
+      const K = [.05, .12, .2, .26, .2, .12, .05];
+      const pass = (A, B, dx) => { for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { let s2 = 0;
+        for (let q = -3; q <= 3; q++) { const ii = dx ? Math.min(GW - 1, Math.max(0, i + q)) : i, jj = dx ? j : Math.min(GH - 1, Math.max(0, j + q)); s2 += K[q + 3] * A[jj * GW + ii]; }
+        B[j * GW + i] = s2; } };
+      pass(Uv, UT, 1); pass(UT, US, 0); pass(Vv, UT, 1); pass(UT, VS2, 0);
+    }
+    let lsClock = 0;
+    function lsStep(dt, t) {
+      if (!PW || dt <= 0) return;
+      if (GW) smoothFlow();
+      const a0 = holeArea();
+      // the two sides of a fresh cut part: each half drifts away from the blade for a moment
+      SU.fill(0); SV.fill(0);
+      for (const b of blades) {
+        const R = 130, f0 = 70 * (1 - b.t / .7), nx = -b.sy / b.L, ny = b.sx / b.L;      // each side moves as a whole, out to R
+        const i0 = Math.max(0, ((Math.min(b.ax, b.ax + b.sx) - R - 80) / HP) | 0), i1 = Math.min(PW - 1, Math.ceil((Math.max(b.ax, b.ax + b.sx) + R + 80) / HP));
+        const j0 = Math.max(0, ((Math.min(b.ay, b.ay + b.sy) - R - 80) / HP) | 0), j1 = Math.min(PHn - 1, Math.ceil((Math.max(b.ay, b.ay + b.sy) + R + 80) / HP));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          const x = i * HP - b.ax, y = j * HP - b.ay, u = Math.max(0, Math.min(1, (x * b.sx + y * b.sy) / (b.L * b.L)));
+          const ex = x - b.sx * u, ey = y - b.sy * u, dd = Math.hypot(ex, ey), sd = ex * nx + ey * ny > 0 ? 1 : -1, k = j * PW + i;
+          const w = f0 * Math.min(1, dd / 6) * Math.exp(-(Math.max(0, dd - R) ** 2) / 3200);
+          if (Math.abs(sd * w) > Math.abs(SU[k] * nx + SV[k] * ny)) { SU[k] = sd * nx * w; SV[k] = sd * ny * w; }
+        }
+      }
+      // carried by the fluid and the slow drift; held off the logo's ring
+      for (let j = 0; j < PHn; j++) for (let i = 0; i < PW; i++) {
+        const k = j * PW + i, x = i * HP, y = j * HP;
+        let u = (GW ? samp(US, x / CELL, y / CELL) : 0) + SU[k], v = (GW ? samp(VS2, x / CELL, y / CELL) : 0) + SV[k];
+        const [fu, fv] = flow(x, y, t); u += fu; v += fv;
+        if (anchor) { const dx = x - anchor.x, dy = y - anchor.y, d = Math.hypot(dx, dy) || 1, e = 1 - (d - anchor.r) / 110;
+          if (e > 0 && d > anchor.r) { const f = 38 * Math.min(1, e); u += dx / d * f; v += dy / d * f; } }
+        PHI2[k] = sp(PHI, i - u * dt / HP, j - v * dt / HP);
+      }
+      // surface tension: curvature flow, which rounds holes off and pinches thin necks
+      const m = Math.min(.24, MC * dt / (HP * HP));
+      for (let j = 0; j < PHn; j++) for (let i = 0; i < PW; i++) {
+        const k = j * PW + i, c = PHI2[k];
+        if (i === 0 || j === 0 || i === PW - 1 || j === PHn - 1) { PHI[k] = Math.max(c, HP); continue; }   // nothing comes in from outside
+        PHI[k] = c + m * (PHI2[k - 1] + PHI2[k + 1] + PHI2[k - PW] + PHI2[k + PW] - 4 * c);
+      }
+      if (anchor) {
+        const R = anchor.r + 22, i0 = Math.max(0, ((anchor.x - R) / HP) | 0), i1 = Math.min(PW - 1, Math.ceil((anchor.x + R) / HP));
+        const j0 = Math.max(0, ((anchor.y - R) / HP) | 0), j1 = Math.min(PHn - 1, Math.ceil((anchor.y + R) / HP));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * PW + i; PHI[k] = Math.max(PHI[k], R - Math.hypot(i * HP - anchor.x, j * HP - anchor.y)); }
+      }
+      {
+        const a1 = holeArea(); let edge = 0;
+        for (let k = 0, n = PW * PHn; k < n; k++) if (Math.abs(PHI[k]) < HP) edge++;
+        const want = a0 * Math.exp(-dt / 240), dd = edge ? Math.max(-1.5, Math.min(1.5, (want - a1) / (edge * HP))) : 0;
+        if (dd) for (let k = 0, n = PW * PHn; k < n; k++) PHI[k] -= dd;
+      }
+      for (const b of blades) { b.t += dt; carve(b.ax, b.ay, b.sx, b.sy, b.L, 11 * (1 - b.t / .7)); }
+      blades = blades.filter(b => b.t < .7);
+      // new holes grow where there is room, carried by the flow as they grow
+      for (const s of seeds) {
+        s.x += ((GW ? samp(US, s.x / CELL, s.y / CELL) : 0) + flow(s.x, s.y, t)[0]) * dt; s.y += ((GW ? samp(VS2, s.x / CELL, s.y / CELL) : 0) + flow(s.x, s.y, t)[1]) * dt;
+        s.r += (s.rt - s.r) * (1 - Math.exp(-dt / 2.2)); stamp(s.x, s.y, s.r);
+      }
+      seeds = seeds.filter(s => s.r < .96 * s.rt);
+      if ((lsClock += dt) > .5) {
+        lsClock = 0; let inside = 0; for (let k = 0, n = PW * PHn; k < n; k++) if (PHI[k] < 0) inside++;
+        if (inside * HP * HP + seeds.reduce((a, s) => a + Math.PI * s.rt * s.rt, 0) < .85 * areaT && seeds.length < 2) {
+          for (let tries = 0; tries < 30; tries++) {
+            const rt = R0 * (.55 + rnd() * .85), x = rt + rnd() * (W - 2 * rt), y = rt * .6 + rnd() * (H - 1.2 * rt);
+            if (roomAt(x, y, rt)) { seeds.push({ x, y, r: 6, rt }); EV.born++; break; }
+          }
+        }
+      }
+      reinit(); lsUpload();
+    }
+    // a fast sweep of the pointer cuts through any hole it crosses, and parts the two sides a little
+    function carve(ax, ay, sx, sy, L, hw) {
+      const R = hw + 2 * HP, i0 = Math.max(0, ((Math.min(ax, ax + sx) - R) / HP) | 0), i1 = Math.min(PW - 1, Math.ceil((Math.max(ax, ax + sx) + R) / HP));
+      const j0 = Math.max(0, ((Math.min(ay, ay + sy) - R) / HP) | 0), j1 = Math.min(PHn - 1, Math.ceil((Math.max(ay, ay + sy) + R) / HP));
+      let hit = false;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const x = i * HP, y = j * HP, u = Math.max(0, Math.min(1, ((x - ax) * sx + (y - ay) * sy) / (L * L)));
+        const v = hw - Math.hypot(ax + sx * u - x, ay + sy * u - y), k = j * PW + i;
+        if (v > PHI[k]) { if (PHI[k] < 0) hit = true; PHI[k] = v; }
+      }
+      return hit;
+    }
+    function knife() {
+      if (!PW) return;
+      for (let q = 1; q < trail.length; q++) {
+        const A = trail[q - 1], Bp = trail[q], ax = A.x, ay = A.y, sx = Bp.x - ax, sy = Bp.y - ay, L = Math.hypot(sx, sy);
+        if (L < 2 || Bp.t - A.t > 250 || L / Math.max(4, Bp.t - A.t) * 1000 < 240) continue;   // only a fast stroke cuts
+        if (carve(ax, ay, sx, sy, L, 11)) {
+          EV.split = (EV.split || 0) + 1; cut = { ax, ay, sx, sy, L, nx: -sy / L, ny: sx / L, t: .5 };
+          blades.push({ ax, ay, sx, sy, L, t: 0 }); if (blades.length > 48) blades.shift();
+        }
+      }
+      trail = trail.length ? [trail[trail.length - 1]] : [];
+    }
+
     // ---------------- loop ----------------
     const t0 = performance.now(); let last = 0, prev = 0, vis = true;
     function frame(now) {
       const t = (now - t0) / 1000 * SPEED + 40, dt = prev ? Math.min(.1, (now - prev) / 1000) : 0;
-      if (prev) step(dt * SPEED, t); prev = now;
+      if (prev && !LS) step(dt * SPEED, t); prev = now;
       const oy = scroll ? cv.getBoundingClientRect().top - host.getBoundingClientRect().top : 0;
-      if (CHROME) { fluidStep(dt * SPEED, t); splits(dt * SPEED); }
+      if (LS) { knife(); fluidStep(dt * SPEED, t); lsStep(dt * SPEED, t); }
+      else if (CHROME) { fluidStep(dt * SPEED, t); splits(dt * SPEED); }
       if (anchor) for (const b of bubbles) {                       // bubbles keep clear of the logo's hole
         const dx = b.x - anchor.x, dy = b.y - anchor.y, d = Math.hypot(dx, dy) || 1, m = anchor.r + b.r + 36;
         if (d < m) { const f = (m - d) * Math.min(1, dt * SPEED * 1.5); b.x += dx / d * f; b.y += dy / d * f; }
@@ -450,10 +686,15 @@ void main(){
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3); cv.classList.add('ready');
       if (logoLive && logo && !logo.classList.contains('live')) logo.classList.add('live');
     }
+    // full frame rate where the machine keeps up; half rate on light devices or if frames are running long
+    let cap = LITE ? 33 : 0, slow = 0;
     function loop(now) {
       if (!vis || document.hidden) { prev = 0; return; }
       requestAnimationFrame(loop);
-      if (now - last < 33) return; last = now; frame(now);
+      if (now - last < cap - 2) return;
+      const gap = last ? now - last : 16; last = now;
+      const c0 = performance.now(); frame(now); const cost = performance.now() - c0;
+      if (!cap) { slow = slow * .95 + (cost > 12 || gap > 26 ? 1 : 0) * .05; if (slow > .6) cap = 33; }
     }
     resize(); frame(performance.now());
     if (logo && !logo.complete) logo.addEventListener('load', () => { resize(); frame(performance.now()); });
