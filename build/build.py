@@ -69,7 +69,7 @@ def header(current, pre=""):
         items.append(f'<a href="{pre}{h}"{cur}>{t}</a>')
     links = "\n    ".join(items)
     return f"""<header class="site-head">
-  <a class="mark" href="{pre}index.html">{MARK}<span class="mark-word">neuromorphic metamaterials</span></a>
+  <a class="mark" href="{pre}index.html"><img class="nm-box" src="{pre}assets/nm-box-nav.png" alt="" width="65" height="30"><span class="mark-word">neuromorphic metamaterials</span></a>
   <nav aria-label="Main">
     {links}
   </nav>
@@ -127,7 +127,7 @@ def field(kind, title_html, lede="", sub=None, live=None):
   {'<canvas id="tissue" class="tissue" data-chrome data-sc="1" data-dens="75000" data-r=".11" aria-hidden="true"></canvas>' if live == "tissue" else '<canvas id="field" aria-hidden="true"></canvas>'}
   {'' if live == "tissue" else '<div class="field-scroll" id="field-scroll" hidden><span>scroll here</span></div>'}
   <div class="run" aria-hidden="true"><div class="run-track">{run}</div><div class="run-track">{run}</div></div>
-  {'<img class="field-logo" src="assets/nm-disc.png" alt="nm, the Neuromorphic Metamaterials logo" width="840" height="840">' if live == "tissue" else ''}
+  {'<img class="field-logo" src="assets/nm-disc.png" data-field="assets/nm-disc-field.png" alt="nm, the Neuromorphic Metamaterials logo" width="840" height="840">' if live == "tissue" else ''}
 {FXSVG}
   <div class="field-text">
     <div>
