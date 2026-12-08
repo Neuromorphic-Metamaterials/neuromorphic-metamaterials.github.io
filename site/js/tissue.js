@@ -28,14 +28,12 @@
  * stirs it too. The still picture stays as the fallback.
  * The disc's rim undulates and rides the fluid, and every few seconds a new line peels off it and drifts out
  * across the ring to join the bands.
- * On the home page the holes are a signed distance field the fluid carries (see "the holes as a fluid"; 12 px cells): they
- * move as soft bodies, stretch when dragged, pinch in two where they get thin, run together when they touch,
- * and a fast stroke slices straight through one.
- * Elsewhere (data-scroll) the older bubbles are used: sweeping through one, or the flow stretching it thin,
- * splits it in two.
+ * The holes are bubbles that drift, swell, merge and collapse, bent with the bands by the fluid and the pointer.
+ * Two experiments are kept but switched off: data-fluid-holes (the holes as a field the fluid carries, which can
+ * be pushed, stretched and sliced) and data-split (a sweep through a bubble, or a stretch, splits it).
  *
- * Full frame rate where the machine keeps up (half on light devices or if frames run long), paused off screen
- * or in a hidden tab, one still frame under reduced motion.
+ * ~30 frames a second (the fluid-holes experiment runs at full rate), paused off screen or in a hidden tab,
+ * one still frame under reduced motion.
  * Without WebGL the host gets class "nogl".
  */
 (() => {
@@ -171,7 +169,9 @@ void main(){
     const C = { P: num('p', 30), LW: num('lw', 8.5), JAG: num('jag', .9), VAR: num('var', .42), BRK: num('brk', -1.8), RINGS: num('rings', 0),
                 BUB: num('bub', 1), GRAIN: num('grain', .33), BIG: num('big', 2.4), N1S: num('n1s', 44), N2S: num('n2s', 10),
                 CHR: 'chrome' in ds ? 1 : 0, SC: num('sc', 1), FLOW: num('flow', 2.2) };
-    const CHROME = C.CHR > 0, LS = CHROME && !scroll;               // LS: the holes are a field the fluid carries
+    // Opt-in experiments, off on the site: data-fluid-holes (holes as a field the fluid carries, sliceable) and
+    // data-split (a sweep or a stretch splits a bubble). Without them the holes drift, merge and bend with the bands.
+    const CHROME = C.CHR > 0, LS = CHROME && !scroll && 'fluidHoles' in ds, SPLIT = 'split' in ds;
     const DENS = num('dens', 120000), RS = num('r', .15);
     const gl = cv.getContext('webgl', { antialias: false });
     if (!gl) { host.classList.add('nogl'); return; }
@@ -303,7 +303,7 @@ void main(){
 
     // ---------------- the fluid (chrome look) ----------------
     const LITE = document.documentElement.hasAttribute('data-lite');
-    const CELL = LITE ? 22 : 16, JAC = LITE ? 8 : 12, RELAX = 6, DAMP = 2.6, VORT = .55;
+    const CELL = LITE ? 22 : 16, JAC = LITE ? 10 : (LS ? 12 : 18), RELAX = 6, DAMP = 2.6, VORT = .55;
     let GW = 0, GH = 0, Uv, Vv, U2, V2, Pr, Dv, Dx, Dy, Dx2, Dy2, Wc, TB, AM = null;
     const tex = CHROME ? gl.createTexture() : null, uLG = U('LG'); let logoLive = false;
     if (CHROME) {
@@ -727,7 +727,7 @@ void main(){
           if (now - t0 > 3000) { if (!halfSim && simCost > 8) halfSim = true; else if (halfSim && simCost < 3.5) halfSim = false; }
         }
       }
-      else if (CHROME) { fluidStep(dt * SPEED, t); splits(dt * SPEED); }
+      else if (CHROME) { fluidStep(dt * SPEED, t); if (SPLIT) splits(dt * SPEED); }
       if (anchor) for (const b of bubbles) {                       // bubbles keep clear of the logo's hole
         const dx = b.x - anchor.x, dy = b.y - anchor.y, d = Math.hypot(dx, dy) || 1, m = anchor.r + b.r + 36;
         if (d < m) { const f = (m - d) * Math.min(1, dt * SPEED * 1.5); b.x += dx / d * f; b.y += dy / d * f; }
