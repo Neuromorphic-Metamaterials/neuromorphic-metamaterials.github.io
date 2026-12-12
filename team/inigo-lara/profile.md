@@ -1,14 +1,14 @@
 ---
-name: Inigo Lara
+name: Iñigo Lara
 role: PhD student
-topics: Neuromorphics, photonics
+topics: Neuromorphic computing, kolmogorov-arnold nets, electronics
 photo: photo.jpg
 paper_name: I. Lara
-email:
-website:
+email: i.lara26@imperial.ac.uk
+website: 
 scholar:
 orcid:
-github:
+github: https://github.com/inigoliz
 linkedin:
 cv:
 ---
@@ -40,3 +40,13 @@ YOUR PAGE goes below the second --- line. Just write:
 
 This note is invisible on the website. You can delete it.
 -->
+
+Hola 👋
+
+I’m a PhD student working in the field of **physical neuromorphic computing**.
+
+I utilise systems with complex dynamics to gain insights into what features allow physical substrates to learn and adapt. Currently, I'm studying small neural nets made of heterogeneous nonlinear electronic devices.
+
+I'm motivated by questions about the emergence of intelligence in physical systems.
+
+I'm supervised by Jack Gartside and co-supervised by Dan Goodman and Riccardo Sapienza.
