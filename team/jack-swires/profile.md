@@ -13,8 +13,13 @@ linkedin:
 cv:
 ---
 
-## Example Text!
-This is a [link](https://jezebeldennis.co.uk/)
+Hi,
+I'm Jack, a first year PhD student researching Random Network Lasers. I am trying to understand how these systems work, how we can modify their behaviour, and how we can use this understanding to improve machine learning performance. 
+
+Alongside my research, I'm very interested in Imperial College's history, specifically the Constituent Colleges and their mascots. I am currently restoring Imperial's 1926 Ner-A-Car motorcycle, the mascot of the CGCU, lovingly called Derrick. I have also worked on the RCS and RSM Mascots Jez and Clem. You can learn more about it below!
+[RCS Motor Club](jezebeldennis.co.uk)
+[RSM Motor Club](https://clementinemorris.co.uk/)
+[CGC Motor Club](https://cgcumotorclub.co.uk/)
 <!--
 THIS IS YOUR PAGE. Edit this file on GitHub (open it, click the pencil icon, then Commit changes).
 
