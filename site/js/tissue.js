@@ -121,7 +121,10 @@ vec4 chrome(vec2 px){
   if (LON > .5 && length(p0 - LG.xy) < LG.z + 8.) return logo(p0, D);
   float d = LSON > .5 ? phis(p0) + 1.6 * gn(p0 / 34. + vec2(.05 * t, -.04 * t) + SD) : 1e5;   // the holes the fluid carries
   for (int i = 0; i < ${MAXB}; i++) { vec4 b = B[i]; if (b.w < .5) continue;
-    d = smin(d, length(px - b.xy) - b.z - (b.w > 999. ? (b.w - 1000.) * gn(px / 45. + vec2(.05 * t, -.04 * t) + 3. + SD) : max(b.z, 0.) * .22 * gn(px / 38. + b.w)), 26.); }
+    // |gn| <= 1, so a hole whose nearest possible edge is 26 px beyond d leaves smin(d, .) at d: skip its noise
+    float amp = b.w > 999. ? b.w - 1000. : max(b.z, 0.) * .22, e = length(px - b.xy) - b.z;
+    if (e - abs(amp) > d + 26.5) continue;
+    d = smin(d, e - amp * (b.w > 999. ? gn(px / 45. + vec2(.05 * t, -.04 * t) + 3. + SD) : gn(px / 38. + b.w)), 26.); }
   float a = .07 * t + SD.x, s1 = 44. * SC;
   float n1 = N(px / s1 + SD + vec2(.006 * t, -.005 * t)) * cos(a) + N(px / s1 - SD.yx + vec2(-.005 * t, .006 * t) + 40.) * sin(a);
   float n2 = N(px / (10. * SC) + SD * 1.7 + vec2(0., .01 * t));
@@ -137,8 +140,9 @@ vec4 chrome(vec2 px){
     vec2 rp = p0 + D * .7 - LG.xy; float rr = length(rp); vec2 nr = rp / max(rr, 1.);
     float span = max(B[0].z - LG.z - 8., 6.);
     for (int m = 0; m < 2; m++) {
-      float s = fract(t / 19. + float(m) * .5 + SD.y * .013);
-      float rad = LG.z + 8. + s * span + 3. * gn(nr * 3. + vec2(.1 * t, float(m) * 7.)), w = 1.15 * (1. - .35 * s);
+      float s = fract(t / 19. + float(m) * .5 + SD.y * .013), w = 1.15 * (1. - .35 * s);
+      if (abs(rr - LG.z - 8. - s * span) > w + .5 / k + 3.5) continue;          // too far from this ring to touch it, whatever its wobble
+      float rad = LG.z + 8. + s * span + 3. * gn(nr * 3. + vec2(.1 * t, float(m) * 7.));
       float a2 = clamp((w - abs(rr - rad)) * k + .5, 0., 1.) * smoothstep(0., .15, s) * (1. - smoothstep(.75, 1., s));
       a2 *= step(-.75 + .95 * s, gn(nr * 2.5 + float(m) * 13. + .02 * t));   // it breaks into arcs as it goes
       al = max(al, a2);
@@ -235,12 +239,18 @@ void main(){
         }
       }
     }
+    // drawing resolution, device px per css px: the screen's, at most 1.5 and 2.4 Mpx, times kScale,
+    // which the GPU check below lowers on a machine where this canvas alone keeps the GPU busy
+    let kScale = 1, kNow = 1;
+    function setK() {
+      kNow = Math.min(document.documentElement.hasAttribute('data-lite') ? 1 : devicePixelRatio || 1, 1.5, Math.sqrt(2.4e6 / Math.max(1, W * H))) * kScale;
+      cv.width = Math.round(W * kNow); cv.height = Math.round(H * kNow); gl.viewport(0, 0, cv.width, cv.height);
+      gl.uniform2f(U('S'), cv.width, cv.height); gl.uniform1f(U('k'), kNow);
+    }
     function resize() {
-      const k = Math.min(document.documentElement.hasAttribute('data-lite') ? 1 : devicePixelRatio || 1, 1.5, Math.sqrt(2.4e6 / Math.max(1, cv.clientWidth * cv.clientHeight)));
       const w0 = W, s0 = SH; W = cv.clientWidth; H = cv.clientHeight; SH = scroll ? Math.max(H, host.scrollHeight) : H;
       if (!W || !H) return;
-      cv.width = Math.round(W * k); cv.height = Math.round(H * k); gl.viewport(0, 0, cv.width, cv.height);
-      gl.uniform2f(U('S'), cv.width, cv.height); gl.uniform1f(U('k'), k);
+      setK();
       R0 = Math.max(48, Math.min(W, H) * RS);
       measure(); if (CHROME) fluidSize();
       if (LS) { if (W !== w0 || SH !== s0) lsSize(); }
@@ -738,12 +748,38 @@ void main(){
     }
     // full frame rate where the machine keeps up; half rate on light devices or if frames are running long
     // (on the home page a slow machine steps the simulation every other frame instead, so the drawing keeps full rate)
-    let cap = LITE || !LS ? 33 : 0, costAvg = 4;
+    let cap = LITE || !LS ? 33 : 0, costAvg = 4, raf = 0, nF = 0;
+    // GPU check: from the eighth frame, the draw is timed to completion every 0.6 s (a one-pixel readPixels, which has
+    // to wait for it; gl.finish does not wait in Chrome). If the median of five runs over 12 ms, this canvas alone is
+    // loading the GPU: the drawing resolution steps down (x0.8 each time, to half at most), on that machine only.
+    // Once it is under, the check repeats every 5 s. It never steps back up within a visit.
+    const gpu = [], px1 = new Uint8Array(4); let nextProbe = 0, settled = false;
+    function probe(now) {
+      const g0 = performance.now(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1); gpu.push(performance.now() - g0); if (gpu.length > 5) gpu.shift();
+      nextProbe = now + (settled ? 5000 : 600);
+      if (gpu.length < 5) return;
+      const med = gpu.slice().sort((a, b) => a - b)[2];
+      if (med <= 12 || kScale <= .52) { settled = true; return; }
+      kScale = Math.max(.5, kScale * .8); gpu.length = 0; settled = false; nextProbe = now + 600;
+      document.documentElement.setAttribute('data-load', 'light');   // heading.js eases off too
+      setK(); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    cv.tissue.gpu = () => [+kNow.toFixed(3), +kScale.toFixed(2), gpu.map(g => +g.toFixed(1))];   // for testing
     function loop(now) {
+      raf = 0;
       if (!vis || document.hidden) { prev = 0; return; }
-      requestAnimationFrame(loop);
+      raf = requestAnimationFrame(loop);
       if (now - last < cap - 2) return; last = now;
       const c0 = performance.now(); frame(now); costAvg = costAvg * .92 + (performance.now() - c0) * .08;
+      if (!scroll) clockCSS(now);
+      if (++nF >= 8 && now >= nextProbe) probe(now);
+    }
+    const go = () => { if (!raf && vis && !document.hidden) raf = requestAnimationFrame(loop); };
+    // the banner's ticker is advanced with each drawn frame, so the compositor makes one new frame per draw, not two out of step
+    let clocked = null;
+    function clockCSS(now) {
+      if (!clocked) { clocked = []; try { for (const a of host.getAnimations({ subtree: true })) if (a.animationName === 'run') { a.pause(); clocked.push([a, (a.currentTime || 0) - now]); } } catch (e) { /* runs on its own */ } }
+      for (const [a, off] of clocked) a.currentTime = now + off;
     }
     resize(); frame(performance.now());
     if (logo && !logo.complete) logo.addEventListener('load', () => { resize(); frame(performance.now()); });
@@ -752,9 +788,9 @@ void main(){
       if (scroll) { let q = 0; addEventListener('scroll', () => { if (!q) q = requestAnimationFrame(() => { q = 0; frame(performance.now()); }); }, { passive: true }); }
       return;
     }
-    new IntersectionObserver(es => { const was = vis; vis = es[0].isIntersecting; if (vis && !was) requestAnimationFrame(loop); }).observe(host);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && vis) requestAnimationFrame(loop); });
-    requestAnimationFrame(loop);
+    new IntersectionObserver(es => { vis = es[0].isIntersecting; go(); }).observe(host);
+    document.addEventListener('visibilitychange', go);
+    go();
   }
   document.querySelectorAll('canvas.tissue').forEach(cv => { try { start(cv); } catch (e) { console.error(e); } });
 })();

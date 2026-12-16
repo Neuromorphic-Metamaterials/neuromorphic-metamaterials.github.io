@@ -9,7 +9,7 @@
    sizes; a cell grows one size per tick only next to a bigger neighbour, and shrinks once its neighbours
    thin out, so edges creep and erode cell by cell, with a little twinkle.
    Kept light: capped canvas resolution, only the band on screen is redrawn, about 15 updates a
-   second (more while scrolling), nothing at all when off screen or in a background tab. */
+   second (30 while scrolling), nothing at all when off screen or in a background tab. */
 (function () {
   'use strict';
   const F = window.TOPO_FIELD, panels = document.querySelectorAll('.topo');
@@ -63,7 +63,7 @@
       if (!S.blobs || !S.blobs.length || Math.abs((S.bH || 0) - H) > 200) { S.bH = H; S.makeBlobs && S.makeBlobs(); }
     };
     new ResizeObserver(size).observe(panel); size();
-    new IntersectionObserver(es => { S.visible = es[0].isIntersecting; }, { rootMargin: '200px' }).observe(panel);
+    new IntersectionObserver(es => { S.visible = es[0].isIntersecting; run(); }, { rootMargin: '200px' }).observe(panel);
     // a hovered card disturbs the field: ripples run out from it and halftone blooms at its edge.
     // Each card keeps its own record, so a card you leave fades out while the next one builds.
     S.hovs = new Map();
@@ -98,13 +98,15 @@
   }
 
   const footH = H => Math.min(H * .62, Math.max(520, innerHeight * .9));
+  const lead = [0, 0];                               // extra band above and below while scrolling, css px
+  let run = () => {};
   const DL = [0, .13, .36, .7, 1.12];                // dot size for each cell level
   function draw(S, t) {
     const { ctx, W, H, dpr } = S; if (!W) return;
     const pr = S.panel.getBoundingClientRect();
     // band to redraw: what is on screen plus a margin (or everything after a resize)
     let y0 = 0, y1 = H;
-    if (!S.full) { y0 = Math.max(0, -pr.top - 70); y1 = Math.min(H, innerHeight - pr.top + 70); if (y1 <= y0) return; }
+    if (!S.full) { y0 = Math.max(0, -pr.top - 70 - lead[0]); y1 = Math.min(H, innerHeight - pr.top + 70 + lead[1]); if (y1 <= y0) return; }
     S.full = false;
     const g = W < 700 ? 8 : 7;                        // grid step, css px
     y0 = Math.floor(y0 / g) * g; y1 = Math.min(H, Math.ceil(y1 / g) * g);
@@ -285,21 +287,28 @@
   const all = [...panels].map(setup);
   const t0 = performance.now() - Math.random() * 20000;
   if (reduce) { all.forEach(S => { S.full = true; draw(S, 0); }); addEventListener('resize', () => all.forEach(S => { S.full = true; draw(S, 0); })); return; }
-  let last = 0, lastScroll = -1;
-  (function loop(now) {
-    requestAnimationFrame(loop);
-    if (document.hidden) return;
-    const scrolled = scrollY !== lastScroll;
+  // ~15 updates a second, ~30 while scrolling or hovering. The loop stops while no panel is on screen or the tab is hidden.
+  // While scrolling, the band drawn reaches further ahead in the direction of travel, by about one update's scroll,
+  // so what scrolls into view has already been drawn this update
+  let last = 0, lastScroll = scrollY, raf = 0;
+  function loop(now) {
+    raf = requestAnimationFrame(loop);
+    const ds = scrollY - lastScroll;
     let active = false;
     for (const S of all) for (const r of S.hovs.values()) if (r.on || r.h > .002) active = true;
-    if (!scrolled && now - last < (active ? 36 : 66)) return;      // ~15 updates a second; ~28 while scrolling or hovering
+    if (now - last < (ds || active ? 33 : 66)) return;
     const dt = Math.min(.2, (now - last) / 1000);
     for (const S of all) for (const [el, r] of S.hovs) {           // build in ~0.5 s, fade out over ~3 s
       r.h += ((r.on ? 1 : 0) - r.h) * Math.min(1, dt * (r.on ? 2.6 : .9));
       if (!r.on && r.h < .002) S.hovs.delete(el);
     }
     last = now; lastScroll = scrollY;
+    const ahead = Math.min(600, Math.abs(ds) * 1.3);
+    lead[0] = ds < 0 ? ahead : 0; lead[1] = ds > 0 ? ahead : 0;
     const t = (now - t0) / 1000;
     for (const S of all) if (S.visible || S.full) draw(S, t);
-  })(performance.now());
+  }
+  run = () => { cancelAnimationFrame(raf); raf = !document.hidden && all.some(S => S.visible || S.full) ? requestAnimationFrame(loop) : 0; };
+  document.addEventListener('visibilitychange', run);
+  run();
 })();

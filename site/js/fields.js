@@ -20,8 +20,14 @@
  *           and a small perceptron trained on 8x8 handwritten digits reads them.
  *
  * Each field draws into an offscreen buffer. The runner then composites it with
- * phosphor persistence, a two-level bloom, slow scanlines, film grain and a vignette.
+ * phosphor persistence, a two-level bloom and film grain; the slow scanlines and the vignette
+ * live in the banner's CSS overlay (.field.crt::after), painted once rather than every frame.
  * Colours: cream structure, cold blue and gold for physical events.
+ *
+ * Load: at most 60 frames a second (lite mode 30, stepping twice). If a machine can't keep up
+ * (frames averaging under ~35 a second, or ~18 in 30-frame mode, for two 2 s windows running),
+ * the runner steps down a ladder: resolution 2x, 1.5x, 1x, then 30 frames, then 0.75x.
+ * ?field-level=N pins a rung for testing; canvas.field.stats() reports [rung, dpr, fps].
  */
 (() => {
   'use strict';
@@ -31,8 +37,8 @@
   const view = canvas.getContext('2d');
   const buf = document.createElement('canvas');
   const ctx = buf.getContext('2d');          // fields draw here
-  const b1 = document.createElement('canvas'), b2 = document.createElement('canvas');
-  const b1x = b1.getContext('2d'), b2x = b2.getContext('2d');
+  const b1 = document.createElement('canvas'), b2 = document.createElement('canvas'), bc = document.createElement('canvas');
+  const b1x = b1.getContext('2d'), b2x = b2.getContext('2d'), bcx = bc.getContext('2d');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const INK = '#070707', INK_RGB = [7, 7, 7];
@@ -1126,13 +1132,20 @@
     for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
     g.putImageData(im, 0, 0);
   })();
-  let grainPat = null, scan = null, vig = null;
+  let grainPat = null;
+  const host = canvas.parentElement;
+  host.classList.add('crt');                  // scanlines and vignette: see .field.crt::after
+
+  // the load ladder: [resolution cap, frames a second]; lite mode starts where a phone is comfortable
+  const RUNGS = LITE ? [[1, 30], [.75, 30]] : [[2, 60], [1.5, 60], [1, 60], [1, 30], [.75, 30]];
+  const pinned = new URLSearchParams(location.search).get('field-level');
+  let rung = pinned !== null ? clamp(+pinned | 0, 0, RUNGS.length - 1) : 0;
 
   // A page can start inside a frame that has no size yet (the artifact viewer does this).
   // Nothing is built or drawn until the canvas has a real size; a ResizeObserver catches it.
-  let sized = false, built = false;
+  let sized = false, built = false, vigKey = '';
   function resize() {
-    dpr = LITE ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, RUNGS[rung][0]);
     const r = canvas.getBoundingClientRect();
     sized = r.width >= 8 && r.height >= 8;
     if (!sized) return;
@@ -1140,15 +1153,20 @@
     for (const c of [canvas, buf]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
     view.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    b1.width = Math.max(1, Math.round(W / 4)); b1.height = Math.max(1, Math.round(H / 4));
+    b1.width = bc.width = Math.max(1, Math.round(W / 4)); b1.height = bc.height = Math.max(1, Math.round(H / 4));
     b2.width = Math.max(1, Math.round(W / 16)); b2.height = Math.max(1, Math.round(H / 16));
     grainPat = view.createPattern(grain, 'repeat');
-    // scanlines: one dark line every 3 css px
-    const s = document.createElement('canvas'); s.width = 4; s.height = 3;
-    const sx = s.getContext('2d'); sx.fillStyle = 'rgba(0,0,0,.13)'; sx.fillRect(0, 2, 4, 1);
-    scan = view.createPattern(s, 'repeat');
-    vig = view.createRadialGradient(W * .55, H * .42, Math.min(W, H) * .2, W * .5, H * .5, Math.hypot(W, H) * .62);
-    vig.addColorStop(0, 'rgba(7,7,7,0)'); vig.addColorStop(1, 'rgba(7,7,7,.9)');
+    // the vignette, drawn once at quarter size (it is smooth) and handed to the CSS overlay
+    const key = Math.round(W) + 'x' + Math.round(H);
+    if (key !== vigKey) {
+      vigKey = key;
+      const v = document.createElement('canvas'), q = .25; v.width = Math.max(2, Math.round(W * q)); v.height = Math.max(2, Math.round(H * q));
+      const vx = v.getContext('2d'); vx.scale(v.width / W, v.height / H);
+      const g = vx.createRadialGradient(W * .55, H * .42, Math.min(W, H) * .2, W * .5, H * .5, Math.hypot(W, H) * .62);
+      g.addColorStop(0, 'rgba(7,7,7,0)'); g.addColorStop(1, 'rgba(7,7,7,.9)');
+      vx.fillStyle = g; vx.fillRect(0, 0, W, H);
+      try { host.style.setProperty('--vig', `url(${v.toDataURL('image/png')})`); } catch (e) { /* tainted or unavailable: no vignette */ }
+    }
   }
 
   let fresh = true, frame = 0;
@@ -1166,22 +1184,22 @@
     ctx.fillRect(0, 0, W, H); fresh = false;
     field.draw();
 
-    // two-level bloom from downsampled copies
+    // two-level bloom from downsampled copies. The two levels are summed at quarter size first
+    // (lighter adds premultiplied colour, so this is the same sum), then added to the view in one full-size pass
+    const kb = L.bloom || .6;
     b1x.globalCompositeOperation = 'copy'; b1x.drawImage(buf, 0, 0, b1.width, b1.height);
     b2x.globalCompositeOperation = 'copy'; b2x.drawImage(b1, 0, 0, b2.width, b2.height);
+    bcx.globalCompositeOperation = 'copy'; bcx.globalAlpha = .45 * kb; bcx.drawImage(b1, 0, 0);
+    bcx.globalCompositeOperation = 'lighter'; bcx.globalAlpha = .8 * kb; bcx.drawImage(b2, 0, 0, bc.width, bc.height);
     view.globalCompositeOperation = 'source-over'; view.globalAlpha = 1;
     view.drawImage(buf, 0, 0, W, H);
     view.globalCompositeOperation = 'lighter';
-    view.globalAlpha = .45 * (L.bloom || .6); view.drawImage(b1, 0, 0, W, H);
-    view.globalAlpha = .8 * (L.bloom || .6); view.drawImage(b2, 0, 0, W, H);
+    view.drawImage(bc, 0, 0, W, H);
 
-    // slow drifting scanlines, grain, vignette
-    view.globalCompositeOperation = 'source-over'; view.globalAlpha = 1;
-    view.save(); view.translate(0, (frame * .15) % 3); view.fillStyle = scan; view.fillRect(0, -3, W, H + 6); view.restore();
+    // grain (the scanlines and vignette are in the CSS overlay)
     view.save(); view.globalCompositeOperation = 'overlay'; view.globalAlpha = .1;
     view.translate((Math.random() * 160) | 0, (Math.random() * 160) | 0); view.fillStyle = grainPat; view.fillRect(-160, -160, W + 160, H + 160);
-    view.restore();
-    view.fillStyle = vig; view.fillRect(0, 0, W, H);
+    view.restore(); view.globalCompositeOperation = 'source-over';
     frame++;
     if (frame % 6 === 0) showOut();
     if (field.drawInset && !insetEl.hidden && frame % 2 === 0) field.drawInset();
@@ -1220,7 +1238,6 @@
   }
 
   let last = null;
-  const host = canvas.parentElement;
   const at = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   host.addEventListener('pointerdown', e => {
     if (e.target.closest('a, button, .field-scroll, .field-note') || e.button > 0) return;
@@ -1250,16 +1267,55 @@
   }
 
   let raf = 0, visible = true, lastF = 0;
-  // at most 60 frames a second (120 Hz screens used to run everything twice as fast); lite mode draws 30 and steps twice
+  // the load ladder at work: rendered-frame intervals are averaged over 2 s windows (the first after a start is skipped);
+  // two slow windows in a row (under ~35 frames a second at 60, ~18 at 30), or one very slow one (under 20 or 10),
+  // step down one rung, never back up
+  let prevR = 0, sumR = 0, nR = 0, slow = 0, warm = 1;
+  function pace(now) {
+    if (prevR) { sumR += Math.min(now - prevR, 100); nR++; }
+    prevR = now;
+    if (sumR < 2000) return;
+    const avg = sumR / nR; sumR = 0; nR = 0;
+    if (warm) { warm--; return; }
+    const nominal = 1000 / RUNGS[rung][1];
+    slow = avg > 3 * nominal ? slow + 2 : avg > 1.7 * nominal ? slow + 1 : 0;     // very slow counts double
+    if (slow >= 2 && pinned === null && rung < RUNGS.length - 1) {
+      const d0 = dpr, f0 = RUNGS[rung][1], eff = r => Math.min(window.devicePixelRatio || 1, RUNGS[r][0]);
+      do rung++; while (rung < RUNGS.length - 1 && eff(rung) === d0 && RUNGS[rung][1] === f0);   // skip rungs that change nothing here
+      slow = 0; warm = 1;
+      if (eff(rung) !== d0) { resize(); fresh = true; }
+      if (eff(rung) < Math.min(window.devicePixelRatio || 1, RUNGS[0][0]) || RUNGS[rung][1] < RUNGS[0][1]) document.documentElement.setAttribute('data-load', 'light');
+    }
+  }
+  canvas.field = { stats: () => [rung, dpr, RUNGS[rung][1]] };   // for testing
+  // The banner's CSS animations (the ticker along the top, the scanline drift) are advanced here, once per rendered frame,
+  // rather than on their own clock: the compositor then has one new frame to make each time, not two out of step.
+  // Until this loop runs (or without it) they keep their own stepped clock.
+  let clocked = null;
+  function clockCSS(now) {
+    if (!clocked) {
+      clocked = [];
+      try { for (const a of host.getAnimations({ subtree: true })) if (a.animationName === 'run' || a.animationName === 'crt-scan') { a.pause(); clocked.push([a, (a.currentTime || 0) - now]); } }
+      catch (e) { /* no Web Animations: they run on their own */ }
+    }
+    for (const [a, off] of clocked) a.currentTime = now + off;
+  }
+  // at most 60 frames a second (120 Hz screens used to run everything twice as fast); on a 30 rung it draws 30 and steps twice
   const loop = now => {
     raf = requestAnimationFrame(loop);
-    if (now - lastF < (LITE ? 31 : 15)) return; lastF = now;
+    const thirty = RUNGS[rung][1] === 30;
+    if (now - lastF < (thirty ? 31 : 15)) return; lastF = now;
+    clockCSS(now);
     if (built) {
-      try { field.step(); if (LITE) field.step(); render(); }
+      try { field.step(); if (thirty) field.step(); render(); pace(now); }
       catch (err) { console.error('field', key, err); built = false; if (key !== 'ice') use('ice'); }
     }
   };
-  const run = on => { cancelAnimationFrame(raf); if (on && !reduced) raf = requestAnimationFrame(loop); };
+  const run = on => {
+    cancelAnimationFrame(raf); prevR = 0;
+    host.classList.toggle('still', !on);                       // the scanlines rest with the field
+    if (on && !reduced) raf = requestAnimationFrame(loop);
+  };
   new IntersectionObserver(es => { visible = es[0].isIntersecting; run(visible && !document.hidden); }).observe(canvas);
   document.addEventListener('visibilitychange', () => run(visible && !document.hidden));
   let rt, lastW = 0, lastH = 0;
