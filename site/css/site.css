@@ -77,6 +77,21 @@ h3 { font-size: 19px; line-height: 1.2; letter-spacing: .06em; margin-bottom: 8p
     linear-gradient(0deg, var(--black) 0%, rgba(7,7,7,.7) 20%, rgba(7,7,7,0) 55%),
     linear-gradient(90deg, rgba(7,7,7,.55) 0%, rgba(7,7,7,0) 50%);
 }
+/* the live fields' scanlines and vignette (fields.js adds .crt and draws the vignette into --vig once per resize).
+   They sit in this one overlay, painted once; the scanlines drift by moving the layer on the compositor,
+   so the canvas no longer fills them every frame */
+.field.crt::after {
+  top: -3px;
+  background:
+    linear-gradient(0deg, var(--black) 0%, rgba(7,7,7,.7) 20%, rgba(7,7,7,0) 55%),
+    linear-gradient(90deg, rgba(7,7,7,.55) 0%, rgba(7,7,7,0) 50%),
+    var(--vig, none) 0 3px / 100% calc(100% - 3px) no-repeat,
+    repeating-linear-gradient(180deg, rgba(0,0,0,0) 0 2px, rgba(0,0,0,.13) 2px 3px);
+  animation: crt-scan .3333s steps(10) infinite;              /* 30 steps a second, like the ticker */
+}
+.field.crt.still::after { animation-play-state: paused; }
+@keyframes crt-scan { to { transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .field.crt::after { animation: none; } }
 
 /* touch screens, drawing fields: a strip along the bottom of the banner for scrolling, not drawing */
 .field-scroll { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; touch-action: pan-y;
@@ -86,7 +101,8 @@ h3 { font-size: 19px; line-height: 1.2; letter-spacing: .06em; margin-bottom: 8p
 /* the line of text that runs along the top of each banner */
 .run { position: absolute; top: 0; left: 0; z-index: 2; display: flex; width: max-content; padding: 14px 0;
   font-family: var(--spaced); font-weight: 500; font-size: 13px; letter-spacing: .55em; text-transform: lowercase; white-space: nowrap;
-  color: rgba(232, 228, 216, .9); background: rgba(7, 7, 7, .78); animation: run 340s linear infinite; pointer-events: none; }
+  color: rgba(232, 228, 216, .9); background: rgba(7, 7, 7, .78); animation: run 340s steps(10200) infinite; pointer-events: none; }
+/* the ticker moves ~12 px a second: stepped at 30 a second (10200 steps), so it alone never asks for more than 30 frames */
 .run-track span { padding-right: .5em; }
 @keyframes run { to { transform: translateX(-50%); } }
 
