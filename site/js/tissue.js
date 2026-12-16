@@ -748,18 +748,21 @@ void main(){
     }
     // full frame rate where the machine keeps up; half rate on light devices or if frames are running long
     // (on the home page a slow machine steps the simulation every other frame instead, so the drawing keeps full rate)
-    let cap = LITE || !LS ? 33 : 0, costAvg = 4, raf = 0, nF = 0;
-    // GPU check: from the eighth frame, the draw is timed to completion every 0.6 s (a one-pixel readPixels, which has
-    // to wait for it; gl.finish does not wait in Chrome). If the median of five runs over 12 ms, this canvas alone is
-    // loading the GPU: the drawing resolution steps down (x0.8 each time, to half at most), on that machine only.
-    // Once it is under, the check repeats every 5 s. It never steps back up within a visit.
-    const gpu = [], px1 = new Uint8Array(4); let nextProbe = 0, settled = false;
+    let cap = LITE || !LS ? 33 : 0, costAvg = 4, raf = 0;
+    // GPU check: from 2.5 s after the start (once the page has settled), every 0.6 s, one frame's GPU work is timed:
+    // a one-pixel readPixels first waits out anything still queued, then a second one, after this frame's upload and draw,
+    // waits for just those (gl.finish does not wait in Chrome). If the median of five runs over 20 ms, well over half
+    // the budget at 30 frames a second, this canvas alone is loading the GPU: the drawing resolution steps down (x0.8 each
+    // time, to half at most), on that machine only. Once it is under, the check repeats every 5 s. It never steps back up.
+    // (An Intel Iris Xe draws it at full resolution in ~2.5 ms with its clocks up, ~15 ms with them idling: no step.)
+    const gpu = [], px1 = new Uint8Array(4); let nextProbe = performance.now() + 2500, settled = false;
+    const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1);
     function probe(now) {
-      const g0 = performance.now(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1); gpu.push(performance.now() - g0); if (gpu.length > 5) gpu.shift();
+      const g0 = performance.now(); sync(); gpu.push(performance.now() - g0); if (gpu.length > 5) gpu.shift();
       nextProbe = now + (settled ? 5000 : 600);
       if (gpu.length < 5) return;
       const med = gpu.slice().sort((a, b) => a - b)[2];
-      if (med <= 12 || kScale <= .52) { settled = true; return; }
+      if (med <= 20 || kScale <= .52) { settled = true; return; }
       kScale = Math.max(.5, kScale * .8); gpu.length = 0; settled = false; nextProbe = now + 600;
       document.documentElement.setAttribute('data-load', 'light');   // heading.js eases off too
       setK(); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -770,9 +773,11 @@ void main(){
       if (!vis || document.hidden) { prev = 0; return; }
       raf = requestAnimationFrame(loop);
       if (now - last < cap - 2) return; last = now;
+      const probing = now >= nextProbe;
+      if (probing) sync();                                                          // drain, so the timing is this frame's alone
       const c0 = performance.now(); frame(now); costAvg = costAvg * .92 + (performance.now() - c0) * .08;
       if (!scroll) clockCSS(now);
-      if (++nF >= 8 && now >= nextProbe) probe(now);
+      if (probing) probe(now);
     }
     const go = () => { if (!raf && vis && !document.hidden) raf = requestAnimationFrame(loop); };
     // the banner's ticker is advanced with each drawn frame, so the compositor makes one new frame per draw, not two out of step
